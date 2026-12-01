@@ -485,11 +485,6 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
 
       // When live API is active, the backend handles server-side filtering
       if (liveOrders !== null) {
-        if (fUncertain) {
-          const isAttention = o.st === 'aandacht';
-          const isLowConf = o.avg !== null && o.avg <= 70;
-          if (!isAttention || !isLowConf) return false;
-        }
         return matchSearch;
       }
 
@@ -503,7 +498,10 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
         (Boolean((o as any).rawMailbox) && (o as any).rawMailbox.toLowerCase().includes(fMailbox.toLowerCase()));
       const matchAttention = !fAttention || o.st === 'aandacht';
       const matchLong = !fLong || o.isLongOrder;
-      const matchUncertain = !fUncertain || (o.st === 'aandacht' && o.avg !== null && o.avg <= 70);
+      const matchUncertain =
+        !fUncertain ||
+        liveOrders !== null ||
+        (o.st === 'aandacht' && o.avg !== null && o.avg <= 70);
 
       return (
         matchSearch &&
@@ -642,10 +640,9 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
       onClick: () => {
         if (fUncertain) {
           setFUncertain(false);
-          setFAttention(false);
         } else {
           setFUncertain(true);
-          setFAttention(true);
+          setFAttention(false);
           setFStatus('alle');
           setFMailbox('alle');
           setFLong(false);
