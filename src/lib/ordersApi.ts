@@ -698,3 +698,95 @@ export async function fetchCustomerEmailHistory(
 
   return json.data;
 }
+
+export interface OrderApprovalResult {
+  order_id: number;
+  order_number?: string;
+  status: string;
+  approved_at?: string | null;
+  approved_by_user_id?: number | null;
+  approval_notes?: string | null;
+  handoff_status?: string | null;
+  [key: string]: any;
+}
+
+export async function approveOrder(
+  orderId: number | string,
+  notes?: string
+): Promise<OrderApprovalResult> {
+  const baseUrl = getApiBaseUrl();
+  const response = await fetch(
+    `${baseUrl}/orders/${encodeURIComponent(orderId)}/approve`,
+    {
+      method: 'POST',
+      headers: {
+        ...getAuthHeaders(),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(notes ? { notes } : {}),
+    }
+  );
+
+  if (response.status === 401) {
+    handleUnauthorizedSession();
+    throw new Error('Unauthorized');
+  }
+
+  const json = await response.json();
+  if (!response.ok || !json.success) {
+    const fieldDetails = Array.isArray(json.error?.fields)
+      ? json.error.fields
+          .map((f: any) => f?.message || f?.field)
+          .filter(Boolean)
+          .join('; ')
+      : '';
+    const errorMsg =
+      fieldDetails ||
+      json.message ||
+      json.error?.message ||
+      json.error?.details ||
+      'Failed to approve order';
+    const err = new Error(errorMsg);
+    (err as any).code = json.error?.code;
+    throw err;
+  }
+
+  return json.data;
+}
+
+export async function rejectOrder(
+  orderId: number | string,
+  reason: string
+): Promise<OrderDetail> {
+  const baseUrl = getApiBaseUrl();
+  const response = await fetch(
+    `${baseUrl}/orders/${encodeURIComponent(orderId)}/reject`,
+    {
+      method: 'POST',
+      headers: {
+        ...getAuthHeaders(),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ reason }),
+    }
+  );
+
+  if (response.status === 401) {
+    handleUnauthorizedSession();
+    throw new Error('Unauthorized');
+  }
+
+  const json = await response.json();
+  if (!response.ok || !json.success) {
+    const errorMsg =
+      json.message ||
+      json.error?.message ||
+      json.error?.details ||
+      'Failed to reject order';
+    const err = new Error(errorMsg);
+    (err as any).code = json.error?.code;
+    throw err;
+  }
+
+  return json.data;
+}

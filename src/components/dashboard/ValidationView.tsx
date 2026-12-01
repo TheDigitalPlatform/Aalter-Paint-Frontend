@@ -17,6 +17,8 @@ import {
   sendCustomerEmail,
   searchBcItems,
   matchOrderProducts,
+  approveOrder,
+  rejectOrder,
   type OrderDetail,
   type EmailAttachmentItem,
   type CustomerContactInfo,
@@ -2263,50 +2265,37 @@ loadDoc();
   };
 
   // Approve Order
-  const handleApprove = () => {
+  const handleApprove = async () => {
     if (hasBlockers || isSyncing) return;
 
+    const orderIdentifier = (currentOrder as any)?.order_id || currentOrder.nr;
+    const trimmedNotes = comment.trim() || undefined;
+
     setIsSyncing(true);
-    const timeStr = new Date().toLocaleTimeString(isNl ? 'nl-BE' : 'en-GB', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-      timeZone: 'Europe/Brussels',
-    });
-    const nowTs = `${currentOrder.day || '08/10/2026'} ${timeStr}`;
+    try {
+      const approvalData = await approveOrder(orderIdentifier, trimmedNotes);
 
-    const updatedOrder: OrderItem = {
-      ...currentOrder,
-      st: 'goedgekeurd',
-      approvedBy: userName,
-      approvedAt: nowTs,
-      comment: comment.trim() || undefined,
-    };
+      const timeStr = new Date().toLocaleTimeString(isNl ? 'nl-BE' : 'en-GB', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+        timeZone: 'Europe/Brussels',
+      });
+      const nowTs = `${currentOrder.day || '08/10/2026'} ${timeStr}`;
+      const isSynced = (approvalData?.status || '').toLowerCase() === 'synchronized';
+      const voNumber = (approvalData as any)?.bc_order_number || currentOrder.vo;
 
-    const newOrders = orders.map((o) => (o.nr === currentOrder.nr ? updatedOrder : o));
-    setOrders(newOrders);
-    setLiveOrder(updatedOrder);
-    if (onOrderUpdated) onOrderUpdated(updatedOrder);
-    window.dispatchEvent(new CustomEvent('orders_refreshed'));
-
-    toast.info(
-      isNl
-        ? 'Goedgekeurd. Order wordt naar Business Central verstuurd.'
-        : 'Approved. Order is being sent to Business Central.'
-    );
-
-    // Business Central sync sequence matching AalterPaint_Demo_9_10.html
-    setTimeout(() => {
-      setIsSyncing(false);
-      const voNumber = `VO-26-018742`;
-      const syncedOrder: OrderItem = {
-        ...updatedOrder,
-        st: 'gesync',
+      const updatedOrder: OrderItem = {
+        ...currentOrder,
+        st: isSynced ? 'gesync' : 'goedgekeurd',
+        approvedBy: userName,
+        approvedAt: nowTs,
+        comment: trimmedNotes,
         vo: voNumber,
-        syncAt: nowTs,
       };
-      setOrders((prev) => prev.map((o) => (o.nr === currentOrder.nr ? syncedOrder : o)));
-      setLiveOrder(syncedOrder);
+
+      setOrders((prev) => prev.map((o) => (o.nr === currentOrder.nr ? updatedOrder : o)));
+      setLiveOrder(updatedOrder);
       setSyncResult({
         show: true,
         synced: true,
@@ -2315,22 +2304,31 @@ loadDoc();
           ? `Goedgekeurd door ${userName} om ${timeStr}`
           : `Approved by ${userName} at ${timeStr}`,
         text: isNl
-          ? `Verkooporder ${voNumber} succesvol aangemaakt in Business Central. Outlook-tag: Goedgekeurd.`
-          : `Sales order ${voNumber} successfully created in Business Central. Outlook tag: Approved.`,
+          ? 'Order goedgekeurd en klaargezet voor Business Central.'
+          : 'Order approved and queued for Business Central.',
       });
       toast.success(
         isNl
-          ? `Verkooporder ${voNumber} aangemaakt in Business Central`
-          : `Sales order ${voNumber} created in Business Central`
+          ? `Order ${currentOrder.nr} goedgekeurd.`
+          : `Order ${currentOrder.nr} approved.`
       );
       setComment('');
-      if (onOrderUpdated) onOrderUpdated(syncedOrder);
+      if (onOrderUpdated) onOrderUpdated(updatedOrder);
       window.dispatchEvent(new CustomEvent('orders_refreshed'));
-    }, 1500);
+    } catch (err: any) {
+      toast.error(
+        err?.message ||
+          (isNl ? 'Goedkeuren van order mislukt.' : 'Failed to approve order.')
+      );
+    } finally {
+      setIsSyncing(false);
+    }
   };
 
   // Reject Order
-  const handleReject = () => {
+  const handleReject = async () => {
+    if (isSyncing) return;
+
     const trimmedReason = comment.trim();
     if (!trimmedReason) {
       toast.error(
@@ -2340,44 +2338,64 @@ loadDoc();
       );
       return;
     }
+    if (trimmedReason.length < 3) {
+      toast.error(
+        isNl
+          ? 'Geef een reden van minstens 3 tekens op.'
+          : 'Please enter a rejection reason of at least 3 characters.'
+      );
+      return;
+    }
 
-    const timeStr = new Date().toLocaleTimeString(isNl ? 'nl-BE' : 'en-GB', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-      timeZone: 'Europe/Brussels',
-    });
-    const nowTs = `${currentOrder.day || '08/10/2026'} ${timeStr}`;
+    const orderIdentifier = (currentOrder as any)?.order_id || currentOrder.nr;
+    setIsSyncing(true);
+    try {
+      await rejectOrder(orderIdentifier, trimmedReason);
 
-    const updatedOrder: OrderItem = {
-      ...currentOrder,
-      st: 'afgewezen',
-      rejectedBy: userName,
-      rejectedAt: nowTs,
-      rejectReason: trimmedReason,
-    };
+      const timeStr = new Date().toLocaleTimeString(isNl ? 'nl-BE' : 'en-GB', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+        timeZone: 'Europe/Brussels',
+      });
+      const nowTs = `${currentOrder.day || '08/10/2026'} ${timeStr}`;
 
-    const newOrders = orders.map((o) => (o.nr === currentOrder.nr ? updatedOrder : o));
-    setOrders(newOrders);
-    setLiveOrder(updatedOrder);
-    setSyncResult({
-      show: true,
-      synced: false,
-      title: isNl
-        ? `Afgewezen door ${userName} op ${nowTs}`
-        : `Rejected by ${userName} on ${nowTs}`,
-      text: isNl
-        ? `Reden: ${trimmedReason}. Er ging niets naar Business Central. Outlook-tag: Afgewezen.`
-        : `Reason: ${trimmedReason}. Nothing was sent to Business Central. Outlook tag: Rejected.`,
-    });
-    toast.error(
-      isNl
-        ? `Order ${currentOrder.nr} afgewezen. Er gaat niets naar Business Central.`
-        : `Order ${currentOrder.nr} rejected. Nothing sent to Business Central.`
-    );
-    setComment('');
-    if (onOrderUpdated) onOrderUpdated(updatedOrder);
-    window.dispatchEvent(new CustomEvent('orders_refreshed'));
+      const updatedOrder: OrderItem = {
+        ...currentOrder,
+        st: 'afgewezen',
+        rejectedBy: userName,
+        rejectedAt: nowTs,
+        rejectReason: trimmedReason,
+      };
+
+      setOrders((prev) => prev.map((o) => (o.nr === currentOrder.nr ? updatedOrder : o)));
+      setLiveOrder(updatedOrder);
+      setSyncResult({
+        show: true,
+        synced: false,
+        title: isNl
+          ? `Afgewezen door ${userName} op ${nowTs}`
+          : `Rejected by ${userName} on ${nowTs}`,
+        text: isNl
+          ? `Reden: ${trimmedReason}. Er ging niets naar Business Central. Outlook-tag: Afgewezen.`
+          : `Reason: ${trimmedReason}. Nothing was sent to Business Central. Outlook tag: Rejected.`,
+      });
+      toast.error(
+        isNl
+          ? `Order ${currentOrder.nr} afgewezen. Er gaat niets naar Business Central.`
+          : `Order ${currentOrder.nr} rejected. Nothing sent to Business Central.`
+      );
+      setComment('');
+      if (onOrderUpdated) onOrderUpdated(updatedOrder);
+      window.dispatchEvent(new CustomEvent('orders_refreshed'));
+    } catch (err: any) {
+      toast.error(
+        err?.message ||
+          (isNl ? 'Afwijzen van order mislukt.' : 'Failed to reject order.')
+      );
+    } finally {
+      setIsSyncing(false);
+    }
   };
 
   // Queue navigation
@@ -4632,14 +4650,14 @@ loadDoc();
                   {/* Reject button */}
                   <button
                     onClick={handleReject}
-                    disabled={!comment.trim()}
+                    disabled={!comment.trim() || isSyncing}
                     className="bg"
                     style={{
                       minHeight: '48px',
                       padding: '0 18px',
-                      border: `1px solid ${!comment.trim() ? '#DADADA' : '#1A1A1A'}`,
+                      border: `1px solid ${!comment.trim() || isSyncing ? '#DADADA' : '#1A1A1A'}`,
                       background: '#FFFFFF',
-                      color: !comment.trim() ? '#BFBFBF' : '#1A1A1A',
+                      color: !comment.trim() || isSyncing ? '#BFBFBF' : '#1A1A1A',
                       borderRadius: 0,
                       fontWeight: 700,
                       display: 'flex',
@@ -4648,7 +4666,7 @@ loadDoc();
                       textTransform: 'uppercase',
                       letterSpacing: '0.06em',
                       fontSize: '13px',
-                      cursor: !comment.trim() ? 'not-allowed' : 'pointer',
+                      cursor: !comment.trim() || isSyncing ? 'not-allowed' : 'pointer',
                       transition: 'all 0.15s ease',
                     }}
                   >
