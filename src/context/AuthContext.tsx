@@ -53,7 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUserState] = useState<AuthUser | null>(getUser);
   const [token, setTokenState] = useState<string | null>(getToken);
   const [loading, setLoading] = useState(false);
-  const [isPermissionsLoading, setIsPermissionsLoading] = useState(false);
+  const [isPermissionsLoading, setIsPermissionsLoading] = useState<boolean>(() => Boolean(getToken()));
   const [permissionsError, setPermissionsError] = useState<string | null>(null);
 
   const updateUser = useCallback((updated: Partial<AuthUser>) => {

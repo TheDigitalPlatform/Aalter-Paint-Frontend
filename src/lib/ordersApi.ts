@@ -790,3 +790,59 @@ export async function rejectOrder(
 
   return json.data;
 }
+
+export interface CorrectOrderLinePayload {
+  bc_item_number: string;
+  bc_item_description?: string | null;
+  match_confidence?: number;
+  match_rationale?: string | null;
+  clear_alternatives?: boolean;
+}
+
+export interface CorrectOrderLineResponse {
+  line: OrderLineDetail;
+  order_status?: string;
+  match_status?: string;
+  warning?: string | null;
+}
+
+export async function correctOrderLine(
+  orderId: number | string,
+  lineId: number | string,
+  payload: CorrectOrderLinePayload
+): Promise<CorrectOrderLineResponse> {
+  const baseUrl = getApiBaseUrl();
+  const response = await fetch(
+    `${baseUrl}/orders/${encodeURIComponent(orderId)}/lines/${encodeURIComponent(lineId)}/match`,
+    {
+      method: 'PATCH',
+      headers: {
+        ...getAuthHeaders(),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        clear_alternatives: true,
+        ...payload,
+      }),
+    }
+  );
+
+  if (response.status === 401) {
+    handleUnauthorizedSession();
+    throw new Error('Unauthorized');
+  }
+
+  const json = await response.json();
+  if (!response.ok || !json.success) {
+    const errorMsg =
+      json.message ||
+      json.error?.message ||
+      json.error?.details ||
+      `Failed to correct line ${lineId}`;
+    const err = new Error(errorMsg);
+    (err as any).code = json.error?.code;
+    throw err;
+  }
+
+  return json.data;
+}

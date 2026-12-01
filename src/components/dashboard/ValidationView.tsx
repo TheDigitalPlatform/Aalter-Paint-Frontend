@@ -19,6 +19,7 @@ import {
   matchOrderProducts,
   approveOrder,
   rejectOrder,
+  correctOrderLine,
   type OrderDetail,
   type EmailAttachmentItem,
   type CustomerContactInfo,
@@ -2186,8 +2187,98 @@ loadDoc();
     setBcSearchResults([]);
   };
 
+  // Choose an alternative candidate: hide other candidates, update "Why this proposal", and persist to backend
+  const handleChooseCandidate = async (
+    lineId: string,
+    alt: { art: string; d?: string; conf: number; why: string }
+  ) => {
+    if (isApproved || isRejected) return;
+
+    const targetLine = currentOrder.lines.find((l) => l.id === lineId);
+    if (!targetLine) return;
+
+    const catItem = CAT[alt.art];
+    const resolvedDesc = alt.d || catItem?.d || alt.art;
+    const resolvedUnit = catItem?.unit;
+
+    if (!CAT[alt.art]) {
+      CAT[alt.art] = {
+        d: resolvedDesc,
+        fam: alt.art.split(/[-0-9]/)[0] || 'BC',
+        pack: '10L',
+        unit: resolvedUnit,
+      };
+    }
+
+    const updatedWhy = alt.why || targetLine.why;
+    const updatedConf = typeof alt.conf === 'number' ? alt.conf : targetLine.conf;
+
+    const updatedLines = currentOrder.lines.map((l) =>
+      l.id === lineId
+        ? {
+            ...l,
+            art: alt.art,
+            bcItemNumber: alt.art,
+            bcItemDescription: resolvedDesc,
+            conf: updatedConf,
+            why: updatedWhy,
+            alts: [],
+            matchStatus: 'corrected',
+            matchSource: 'human',
+            corrected: true,
+          }
+        : l
+    );
+
+    const updatedOrder = { ...currentOrder, lines: updatedLines };
+    setOrders((prev) => prev.map((o) => (o.nr === currentOrder.nr ? updatedOrder : o)));
+    setLiveOrder(updatedOrder);
+    if (onOrderUpdated) onOrderUpdated(updatedOrder);
+
+    setLineDrafts((prev) => {
+      const next = { ...prev };
+      if (next[lineId]) {
+        next[lineId] = {
+          ...next[lineId],
+          art: alt.art,
+          bcItemNumber: alt.art,
+          bcItemDescription: resolvedDesc,
+          unit: resolvedUnit || next[lineId]?.unit,
+        };
+      }
+      return next;
+    });
+
+    try {
+      sessionStorage.setItem(`order_edits_${currentOrder.nr}`, JSON.stringify(updatedLines));
+    } catch {}
+
+    const orderIdToSave = getOrderIdFromOrder(currentOrder, selectedOrderId);
+    const lineIdToSave = getLineIdFromLine(targetLine, lineId);
+    if (orderIdToSave && lineIdToSave) {
+      const normalizedConf = Math.max(0, Math.min(1, updatedConf > 1 ? updatedConf / 100 : updatedConf));
+      try {
+        await correctOrderLine(orderIdToSave, lineIdToSave, {
+          bc_item_number: alt.art,
+          bc_item_description: resolvedDesc,
+          match_confidence: normalizedConf,
+          match_rationale: updatedWhy || 'Corrected by reviewer',
+          clear_alternatives: true,
+        });
+      } catch (err: any) {
+        toast.error(
+          err?.message ||
+            (isNl
+              ? 'Opslaan van gekozen kandidaat mislukt.'
+              : 'Failed to save selected candidate.')
+        );
+      }
+    }
+  };
+
   // Trigger or re-run Business Central AI product matching for current order
   const handleRematchProducts = async () => {
+    if (isApproved || isRejected) return;
     const orderIdToMatch = getOrderIdFromOrder(currentOrder, selectedOrderId);
     if (!orderIdToMatch || isRematching) return;
 
@@ -3928,7 +4019,7 @@ loadDoc();
                   ? `${linesUnderThreshold} van ${currentOrder.lines.length} onder de drempel · ${linesConfirmed} bevestigd`
                   : `${linesUnderThreshold} of ${currentOrder.lines.length} below threshold · ${linesConfirmed} confirmed`}
               </span>
-              {getOrderIdFromOrder(currentOrder, selectedOrderId) && (
+              {isPending && getOrderIdFromOrder(currentOrder, selectedOrderId) && (
                 <button
                   type="button"
                   onClick={handleRematchProducts}
@@ -4166,7 +4257,7 @@ loadDoc();
                               </span>
                               <ConfidenceBadge value={alt.conf} threshold={threshold} showLabel={false} />
                               <button
-                                onClick={() => handlePickArticle(l.id, alt.art, alt.d || CAT[alt.art]?.d)}
+                                onClick={() => handleChooseCandidate(l.id, alt)}
                                 className="lk"
                                 style={{
                                   border: 0,

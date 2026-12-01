@@ -91,7 +91,6 @@ export const HomePage: React.FC<HomePageProps> = ({ initialModule = 'overview' }
     if (p.includes('/learning')) return 'learning';
     if (p.includes('/insights')) return 'insights';
     if (p.includes('/validation')) return 'validation';
-    if (p.includes('/orders/') && p.match(/\/orders\/[^/?#]+/)) return 'validation';
     if (p.includes('/orders')) return 'orders';
     if (p.includes('/exceptions')) return 'exceptions';
     if (p.includes('/institutions')) return 'institutions';
@@ -587,7 +586,7 @@ export const HomePage: React.FC<HomePageProps> = ({ initialModule = 'overview' }
     const match = location.pathname.match(/\/(?:validation|orders)\/([^/?#]+)/i);
     const rawId = routeOrderId || (match ? decodeURIComponent(match[1]) : undefined);
 
-    if (mod === 'validation') {
+    if (mod === 'validation' || mod === 'orders') {
       if (rawId) {
         setViewingValidationDetail(true);
         setSelectedOrderNr(rawId);
@@ -633,7 +632,7 @@ export const HomePage: React.FC<HomePageProps> = ({ initialModule = 'overview' }
       try {
         sessionStorage.setItem('selected_order_nr', orderNr);
       } catch { }
-      if (mod === 'validation') {
+      if (mod === 'validation' || mod === 'orders') {
         setViewingValidationDetail(true);
       } else {
         setViewingValidationDetail(false);
@@ -654,12 +653,12 @@ export const HomePage: React.FC<HomePageProps> = ({ initialModule = 'overview' }
       } catch { }
     }
     setActiveModule(mod);
-    if (mod === 'validation') {
+    if (mod === 'validation' || mod === 'orders') {
       const targetIdentifier = orderNr || (orderId !== undefined ? String(orderId) : '');
       if (targetIdentifier) {
-        navigate(`/validation/${encodeURIComponent(targetIdentifier)}`);
+        navigate(`/${mod}/${encodeURIComponent(targetIdentifier)}`);
       } else {
-        navigate('/validation');
+        navigate(`/${mod}`);
       }
     } else {
       navigate('/' + mod);
@@ -1398,13 +1397,48 @@ export const HomePage: React.FC<HomePageProps> = ({ initialModule = 'overview' }
               onNavigateToLearning={() => handleNav('learning')}
             />
           ) : activeModule === 'orders' ? (
-            <OrdersView
-              key="view-orders"
-              language={language}
-              totalCountFromSidebar={ordersCount}
-              onOpenOrder={(nr, orderId, emailId) => handleNav('validation', nr, orderId, emailId)}
-              onNavigateToExceptions={() => handleNav('exceptions')}
-            />
+            viewingValidationDetail ? (
+              <ValidationView
+                key={`view-order-detail-${selectedOrderNr}-${selectedEmailId ?? selectedOrderId ?? ''}`}
+                language={language}
+                selectedOrderNr={selectedOrderNr}
+                selectedOrderId={selectedOrderId}
+                selectedEmailId={selectedEmailId}
+                userName={userName}
+                totalCountFromSidebar={ordersCount}
+                backLabel="Orders"
+                onNavigateToOrders={() => {
+                  setViewingValidationDetail(false);
+                  navigate('/orders');
+                }}
+                onOrderChanged={(orderNr, orderId, emailId) => {
+                  setSelectedOrderNr(orderNr);
+                  if (orderId !== undefined) setSelectedOrderId(orderId);
+                  if (emailId !== undefined) setSelectedEmailId(emailId);
+                  try {
+                    sessionStorage.setItem('selected_order_nr', orderNr);
+                    if (orderId !== undefined) sessionStorage.setItem('selected_order_id', String(orderId));
+                    if (emailId !== undefined) sessionStorage.setItem('selected_email_id', String(emailId));
+                  } catch {}
+                  const targetId = orderNr || (orderId !== undefined ? String(orderId) : '');
+                  if (targetId) {
+                    navigate(`/orders/${encodeURIComponent(targetId)}`, { replace: true });
+                  }
+                }}
+                onNavigateToExceptions={() => handleNav('exceptions')}
+              />
+            ) : (
+              <OrdersView
+                key="view-orders"
+                language={language}
+                totalCountFromSidebar={ordersCount}
+                onOpenOrder={(nr, orderId, emailId, st) => {
+                  const isApprovedOrRejected = st === 'goedgekeurd' || st === 'afgewezen';
+                  handleNav(isApprovedOrRejected ? 'orders' : 'validation', nr, orderId, emailId);
+                }}
+                onNavigateToExceptions={() => handleNav('exceptions')}
+              />
+            )
           ) : activeModule === 'validation' ? (
             viewingValidationDetail ? (
               <ValidationView

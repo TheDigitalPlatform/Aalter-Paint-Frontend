@@ -8,7 +8,7 @@ import { fetchOrders, fetchAvailableMailboxes, type OrderListItem, type OrderIns
 
 export interface OrdersViewProps {
   language?: Language;
-  onOpenOrder?: (orderNr: string, orderId?: number, emailId?: number) => void;
+  onOpenOrder?: (orderNr: string, orderId?: number, emailId?: number, status?: string) => void;
   onNavigateToExceptions?: () => void;
   mode?: 'orders' | 'validation';
   totalCountFromSidebar?: number;
@@ -1190,7 +1190,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
             <button
               key={`row-${mode}-${page}-${o.nr}-${idx}`}
               className="a-stag row"
-              onClick={() => onOpenOrder && onOpenOrder(o.nr, (o as any).order_id, (o as any).email_id)}
+              onClick={() => onOpenOrder && onOpenOrder(o.nr, (o as any).order_id, (o as any).email_id, o.st)}
               style={{
                 animationDelay: `${Math.min(idx, 12) * 35}ms`,
                 display: 'grid',

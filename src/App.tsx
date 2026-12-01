@@ -23,9 +23,9 @@ const ProtectedRoute: React.FC<{ children?: React.ReactNode }> = ({ children }) 
 };
 
 const PublicRoute: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
-  const { isAuthenticated, loading, firstAllowedModule } = useAuth();
+  const { isAuthenticated, loading, isPermissionsLoading, user, permissionsError, firstAllowedModule } = useAuth();
 
-  if (loading) {
+  if (loading || (isAuthenticated && (isPermissionsLoading || (!user?.modules && !permissionsError)))) {
     return null;
   }
 
@@ -37,9 +37,9 @@ const PublicRoute: React.FC<{ children?: React.ReactNode }> = ({ children }) => 
 };
 
 const RootRedirect: React.FC = () => {
-  const { isAuthenticated, loading, firstAllowedModule } = useAuth();
+  const { isAuthenticated, loading, isPermissionsLoading, user, permissionsError, firstAllowedModule } = useAuth();
 
-  if (loading) {
+  if (loading || (isAuthenticated && (isPermissionsLoading || (!user?.modules && !permissionsError)))) {
     return null;
   }
 
@@ -95,7 +95,7 @@ function AppRoutes() {
         <Route path="/overview" element={<HomePage initialModule="overview" />} />
         <Route path="/insights" element={<HomePage initialModule="insights" />} />
         <Route path="/orders" element={<HomePage initialModule="orders" />} />
-        <Route path="/orders/:orderId" element={<HomePage initialModule="validation" />} />
+        <Route path="/orders/:orderId" element={<HomePage initialModule="orders" />} />
         <Route path="/validation" element={<HomePage initialModule="validation" />} />
         <Route path="/validation/:orderId" element={<HomePage initialModule="validation" />} />
         <Route path="/exceptions" element={<HomePage initialModule="exceptions" />} />
