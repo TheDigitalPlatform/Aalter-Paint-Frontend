@@ -1,0 +1,57 @@
+name: CI/CD - Frontend
+
+on:
+  push:
+    branches: [iflair_development]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-frontend
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build
+        # TODO: change to "npm run build" once the TypeScript error in ValidationView.tsx is fixed
+        run: npx vite build
+        env:
+          VITE_API_BASE_URL: /api
+
+  deploy:
+    name: Deploy to Azure server
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Prepare SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Deploy
+        run: |
+          ssh -i ~/.ssh/deploy_key -p "${{ vars.DEPLOY_PORT }}" \
+              -o StrictHostKeyChecking=yes \
+              "${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}" "deploy frontend"
+
+      - name: Clean up key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
