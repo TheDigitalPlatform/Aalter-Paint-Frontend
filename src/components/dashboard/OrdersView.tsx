@@ -1182,7 +1182,45 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
           </div>
 
           {/* Table Rows */}
-          {paginatedRows.map((o, idx) => (
+          {liveOrders === null ? (
+            Array.from({ length: liveTotal && liveTotal > 0 ? Math.min(liveTotal, pageSize) : pageSize }).map((_, idx) => (
+              <div
+                key={`skeleton-row-${idx}`}
+                className="animate-pulse"
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns:
+                    'minmax(110px, 0.85fr) minmax(180px, 2fr) minmax(135px, 1.15fr) minmax(56px, 0.45fr) minmax(160px, 1.25fr) minmax(150px, 1.15fr)',
+                  gap: '12px',
+                  width: '100%',
+                  padding: '14px 16px',
+                  borderBottom: '1px solid #EBEBEB',
+                  background: '#FFFFFF',
+                  alignItems: 'center',
+                }}
+              >
+                <div style={{ height: '14px', width: '80%', borderRadius: '999px', background: '#E9EEF5' }} />
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <div style={{ height: '14px', width: '65%', borderRadius: '999px', background: '#E9EEF5' }} />
+                  <div style={{ height: '11px', width: '45%', borderRadius: '999px', background: '#F1F5F9' }} />
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <div style={{ height: '13px', width: '75%', borderRadius: '999px', background: '#E9EEF5' }} />
+                  <div style={{ height: '11px', width: '55%', borderRadius: '999px', background: '#F1F5F9' }} />
+                </div>
+                <div style={{ height: '14px', width: '24px', borderRadius: '999px', background: '#E9EEF5' }} />
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <div style={{ height: '12px', width: '70%', borderRadius: '999px', background: '#E9EEF5' }} />
+                  <div style={{ height: '10px', width: '85%', borderRadius: '999px', background: '#F1F5F9' }} />
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <div style={{ height: '22px', width: '96px', borderRadius: '999px', background: '#E9EEF5' }} />
+                  <div style={{ height: '10px', width: '75%', borderRadius: '999px', background: '#F1F5F9' }} />
+                </div>
+              </div>
+            ))
+          ) : (
+          paginatedRows.map((o, idx) => (
             <button
               key={`row-${mode}-${page}-${o.nr}-${idx}`}
               className="a-stag row"
@@ -1299,10 +1337,11 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                 </span>
               </span>
             </button>
-          ))}
+          ))
+          )}
 
           {/* Empty message */}
-          {sortedRows.length === 0 && (
+          {liveOrders !== null && sortedRows.length === 0 && (
             <div style={{ padding: '32px 16px', color: '#4D4D4D' }}>
               {isNl ? 'Geen orders voor deze filters.' : 'No orders matching these filters.'}
             </div>
