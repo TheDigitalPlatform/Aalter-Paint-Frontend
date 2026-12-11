@@ -4263,7 +4263,7 @@ loadDoc();
                               </span>
                               <ConfidenceBadge value={alt.conf} threshold={threshold} showLabel={false} />
                               <button
-                                onClick={() => handleChooseCandidate(l.id, alt)}
+                                onClick={() => handleChooseCandidate(l.id, { ...alt, d: alt.d ?? undefined })}
                                 className="lk"
                                 style={{
                                   border: 0,

@@ -214,10 +214,6 @@ export async function fetchOrderById(orderId: number | string): Promise<OrderDet
     throw new Error(json.message || `Failed to fetch order ${orderId}`);
   }
 
-  if (json.data) {
-    ordersListCache.set(queryString, json.data);
-  }
-
   return json.data;
 }
 
@@ -236,10 +232,6 @@ export async function fetchOrderByEmailId(emailId: number | string): Promise<Ord
   const json = await response.json();
   if (!response.ok || !json.success) {
     throw new Error(json.message || `Failed to fetch order for email ${emailId}`);
-  }
-
-  if (json.data) {
-    ordersListCache.set(queryString, json.data);
   }
 
   return json.data;
@@ -262,10 +254,6 @@ export async function fetchOrderContact(orderId: number | string): Promise<Custo
     throw new Error(json.message || `Failed to fetch contact details for order ${orderId}`);
   }
 
-  if (json.data) {
-    ordersListCache.set(queryString, json.data);
-  }
-
   return json.data;
 }
 
@@ -284,10 +272,6 @@ export async function fetchEmailContact(emailId: number | string): Promise<Custo
   const json = await response.json();
   if (!response.ok || !json.success) {
     throw new Error(json.message || `Failed to fetch contact details for email ${emailId}`);
-  }
-
-  if (json.data) {
-    ordersListCache.set(queryString, json.data);
   }
 
   return json.data;
@@ -360,10 +344,6 @@ export async function matchOrderProducts(
     throw new Error(json.message || json.error?.message || `Failed to match products for order ${orderId}`);
   }
 
-  if (json.data) {
-    ordersListCache.set(queryString, json.data);
-  }
-
   return json.data;
 }
 
@@ -390,10 +370,6 @@ export async function updateOrderLine(
   const json = await response.json();
   if (!response.ok || !json.success) {
     throw new Error(json.message || `Failed to update line ${lineId}`);
-  }
-
-  if (json.data) {
-    ordersListCache.set(queryString, json.data);
   }
 
   return json.data;
@@ -500,10 +476,6 @@ export async function fetchEmailById(emailId: number | string): Promise<EmailRec
     throw new Error(json.message || `Failed to fetch email ${emailId}`);
   }
 
-  if (json.data) {
-    ordersListCache.set(queryString, json.data);
-  }
-
   return json.data;
 }
 
@@ -559,10 +531,6 @@ export async function fetchOrdersTodaySummary(): Promise<OrdersTodaySummaryData>
     throw new Error(json.message || 'Failed to fetch today orders summary');
   }
 
-  if (json.data) {
-    ordersListCache.set(queryString, json.data);
-  }
-
   return json.data;
 }
 
@@ -581,10 +549,6 @@ export async function fetchWaitingForYouOrders(limit: number = 10): Promise<Wait
   const json = await response.json();
   if (!response.ok || !json.success) {
     throw new Error(json.message || 'Failed to fetch waiting orders');
-  }
-
-  if (json.data) {
-    ordersListCache.set(queryString, json.data);
   }
 
   return json.data;
@@ -687,10 +651,6 @@ export async function fetchCustomerEmailDraft(
     throw err;
   }
 
-  if (json.data) {
-    ordersListCache.set(queryString, json.data);
-  }
-
   return json.data;
 }
 
@@ -725,10 +685,6 @@ export async function sendCustomerEmail(
     throw err;
   }
 
-  if (json.data) {
-    ordersListCache.set(queryString, json.data);
-  }
-
   return json.data;
 }
 
@@ -754,10 +710,6 @@ export async function fetchCustomerEmailHistory(
     throw new Error(
       json.message || json.error?.message || json.error?.details || 'Failed to fetch customer email history'
     );
-  }
-
-  if (json.data) {
-    ordersListCache.set(queryString, json.data);
   }
 
   return json.data;
@@ -815,10 +767,6 @@ export async function approveOrder(
     throw err;
   }
 
-  if (json.data) {
-    ordersListCache.set(queryString, json.data);
-  }
-
   return json.data;
 }
 
@@ -854,10 +802,6 @@ export async function rejectOrder(
     const err = new Error(errorMsg);
     (err as any).code = json.error?.code;
     throw err;
-  }
-
-  if (json.data) {
-    ordersListCache.set(queryString, json.data);
   }
 
   return json.data;
@@ -914,10 +858,6 @@ export async function correctOrderLine(
     const err = new Error(errorMsg);
     (err as any).code = json.error?.code;
     throw err;
-  }
-
-  if (json.data) {
-    ordersListCache.set(queryString, json.data);
   }
 
   return json.data;
