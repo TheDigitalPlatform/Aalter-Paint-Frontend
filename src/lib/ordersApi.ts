@@ -49,8 +49,9 @@ export interface FetchOrdersParams {
   sort_order?: string;
 }
 
-export async function fetchOrders(params: FetchOrdersParams = {}): Promise<OrderListResponseData> {
-  const baseUrl = getApiBaseUrl();
+const ordersListCache = new Map<string, OrderListResponseData>();
+
+function buildOrdersQueryString(params: FetchOrdersParams = {}): string {
   const query = new URLSearchParams();
 
   if (params.search) query.append('search', params.search);
@@ -74,7 +75,18 @@ export async function fetchOrders(params: FetchOrdersParams = {}): Promise<Order
   if (params.sort_by) query.append('sort_by', params.sort_by);
   if (params.sort_order) query.append('sort_order', params.sort_order);
 
-  const url = `${baseUrl}/orders${query.toString() ? `?${query.toString()}` : ''}`;
+  return query.toString();
+}
+
+export function getCachedOrders(params: FetchOrdersParams = {}): OrderListResponseData | null {
+  return ordersListCache.get(buildOrdersQueryString(params)) ?? null;
+}
+
+export async function fetchOrders(params: FetchOrdersParams = {}): Promise<OrderListResponseData> {
+  const baseUrl = getApiBaseUrl();
+  const queryString = buildOrdersQueryString(params);
+
+  const url = `${baseUrl}/orders${queryString ? `?${queryString}` : ''}`;
   const response = await fetch(url, {
     method: 'GET',
     headers: getAuthHeaders(),
@@ -88,6 +100,10 @@ export async function fetchOrders(params: FetchOrdersParams = {}): Promise<Order
   const json = await response.json();
   if (!response.ok || !json.success) {
     throw new Error(json.message || 'Failed to fetch orders');
+  }
+
+  if (json.data) {
+    ordersListCache.set(queryString, json.data);
   }
 
   return json.data;
@@ -198,6 +214,10 @@ export async function fetchOrderById(orderId: number | string): Promise<OrderDet
     throw new Error(json.message || `Failed to fetch order ${orderId}`);
   }
 
+  if (json.data) {
+    ordersListCache.set(queryString, json.data);
+  }
+
   return json.data;
 }
 
@@ -216,6 +236,10 @@ export async function fetchOrderByEmailId(emailId: number | string): Promise<Ord
   const json = await response.json();
   if (!response.ok || !json.success) {
     throw new Error(json.message || `Failed to fetch order for email ${emailId}`);
+  }
+
+  if (json.data) {
+    ordersListCache.set(queryString, json.data);
   }
 
   return json.data;
@@ -238,6 +262,10 @@ export async function fetchOrderContact(orderId: number | string): Promise<Custo
     throw new Error(json.message || `Failed to fetch contact details for order ${orderId}`);
   }
 
+  if (json.data) {
+    ordersListCache.set(queryString, json.data);
+  }
+
   return json.data;
 }
 
@@ -256,6 +284,10 @@ export async function fetchEmailContact(emailId: number | string): Promise<Custo
   const json = await response.json();
   if (!response.ok || !json.success) {
     throw new Error(json.message || `Failed to fetch contact details for email ${emailId}`);
+  }
+
+  if (json.data) {
+    ordersListCache.set(queryString, json.data);
   }
 
   return json.data;
@@ -328,6 +360,10 @@ export async function matchOrderProducts(
     throw new Error(json.message || json.error?.message || `Failed to match products for order ${orderId}`);
   }
 
+  if (json.data) {
+    ordersListCache.set(queryString, json.data);
+  }
+
   return json.data;
 }
 
@@ -354,6 +390,10 @@ export async function updateOrderLine(
   const json = await response.json();
   if (!response.ok || !json.success) {
     throw new Error(json.message || `Failed to update line ${lineId}`);
+  }
+
+  if (json.data) {
+    ordersListCache.set(queryString, json.data);
   }
 
   return json.data;
@@ -460,6 +500,10 @@ export async function fetchEmailById(emailId: number | string): Promise<EmailRec
     throw new Error(json.message || `Failed to fetch email ${emailId}`);
   }
 
+  if (json.data) {
+    ordersListCache.set(queryString, json.data);
+  }
+
   return json.data;
 }
 
@@ -515,6 +559,10 @@ export async function fetchOrdersTodaySummary(): Promise<OrdersTodaySummaryData>
     throw new Error(json.message || 'Failed to fetch today orders summary');
   }
 
+  if (json.data) {
+    ordersListCache.set(queryString, json.data);
+  }
+
   return json.data;
 }
 
@@ -533,6 +581,10 @@ export async function fetchWaitingForYouOrders(limit: number = 10): Promise<Wait
   const json = await response.json();
   if (!response.ok || !json.success) {
     throw new Error(json.message || 'Failed to fetch waiting orders');
+  }
+
+  if (json.data) {
+    ordersListCache.set(queryString, json.data);
   }
 
   return json.data;
@@ -635,6 +687,10 @@ export async function fetchCustomerEmailDraft(
     throw err;
   }
 
+  if (json.data) {
+    ordersListCache.set(queryString, json.data);
+  }
+
   return json.data;
 }
 
@@ -669,6 +725,10 @@ export async function sendCustomerEmail(
     throw err;
   }
 
+  if (json.data) {
+    ordersListCache.set(queryString, json.data);
+  }
+
   return json.data;
 }
 
@@ -694,6 +754,10 @@ export async function fetchCustomerEmailHistory(
     throw new Error(
       json.message || json.error?.message || json.error?.details || 'Failed to fetch customer email history'
     );
+  }
+
+  if (json.data) {
+    ordersListCache.set(queryString, json.data);
   }
 
   return json.data;
@@ -751,6 +815,10 @@ export async function approveOrder(
     throw err;
   }
 
+  if (json.data) {
+    ordersListCache.set(queryString, json.data);
+  }
+
   return json.data;
 }
 
@@ -786,6 +854,10 @@ export async function rejectOrder(
     const err = new Error(errorMsg);
     (err as any).code = json.error?.code;
     throw err;
+  }
+
+  if (json.data) {
+    ordersListCache.set(queryString, json.data);
   }
 
   return json.data;
@@ -842,6 +914,10 @@ export async function correctOrderLine(
     const err = new Error(errorMsg);
     (err as any).code = json.error?.code;
     throw err;
+  }
+
+  if (json.data) {
+    ordersListCache.set(queryString, json.data);
   }
 
   return json.data;

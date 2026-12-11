@@ -3,8 +3,8 @@ import { ConfidenceBadge } from '../common/ConfidenceBadge';
 import { type Language } from '../common/LanguageToggle';
 import { TablePagination } from '../common/TablePagination';
 import { useLanguage } from '../../context/LanguageContext';
-import { INITIAL_ORDERS, type OrderItem } from '../../data/mockData';
-import { fetchOrders, fetchAvailableMailboxes, type OrderListItem, type OrderInsightsSummary } from '../../lib/ordersApi';
+import { type OrderItem } from '../../data/mockData';
+import { fetchOrders, fetchAvailableMailboxes, getCachedOrders, type OrderListItem, type OrderInsightsSummary } from '../../lib/ordersApi';
 
 export interface OrdersViewProps {
   language?: Language;
@@ -149,11 +149,17 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   const [page, setPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(25);
 
-  // Live API State
-  const [liveOrders, setLiveOrders] = useState<OrderListItem[] | null>(null);
-  const [liveTotal, setLiveTotal] = useState<number | null>(null);
-  const [liveMailboxes, setLiveMailboxes] = useState<string[]>([]);
-  const [insightsSummary, setInsightsSummary] = useState<OrderInsightsSummary | null>(null);
+  // Live API State (initialized from in-memory cache for instant navigation)
+  const initialCached = useMemo(
+    () => getCachedOrders({ status: mode === 'validation' ? 'validation' : undefined, limit: 100 }),
+    [mode]
+  );
+  const [liveOrders, setLiveOrders] = useState<OrderListItem[] | null>(() => initialCached?.items ?? null);
+  const [liveTotal, setLiveTotal] = useState<number | null>(() =>
+    typeof initialCached?.total === 'number' ? initialCached.total : null
+  );
+  const [liveMailboxes, setLiveMailboxes] = useState<string[]>(() => initialCached?.available_mailboxes ?? []);
+  const [insightsSummary, setInsightsSummary] = useState<OrderInsightsSummary | null>(() => initialCached?.insights ?? null);
   const [, setLoading] = useState<boolean>(false);
 
   const threshold = 70;
@@ -269,13 +275,6 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
       });
     }
 
-    // 3. Fallback: if no live mailboxes found yet, keep initial options so filter is available
-    if (set.size === 0) {
-      INITIAL_ORDERS.forEach((o) => {
-        if (o.mb) set.add(o.mb);
-      });
-    }
-
     return Array.from(set);
   }, [liveMailboxes, liveOrders]);
 
@@ -283,7 +282,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   const sourceOrders = useMemo(() => {
     let orders = liveOrders !== null
       ? liveOrders.map((apiOrder) => mapApiOrderToOrderItem(apiOrder, isNl))
-      : INITIAL_ORDERS;
+      : [];
 
     if (mode === 'validation') {
       orders = orders.filter((o) => {

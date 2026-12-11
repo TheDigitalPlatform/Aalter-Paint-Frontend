@@ -6,6 +6,7 @@ import { TablePagination } from '../common/TablePagination';
 import { useLanguage } from '../../context/LanguageContext';
 import {
   fetchOrders,
+  getCachedOrders,
   fetchOrderById,
   fetchOrderByEmailId,
   updateOrderLine,
@@ -28,7 +29,6 @@ import {
 import { mapApiOrderToOrderItem } from './OrdersView';
 import { getApiBaseUrl, getToken } from '../../lib/auth';
 import {
-  INITIAL_ORDERS,
   WAITING_ORDERS_DATA,
   CAT,
   type OrderItem,
@@ -752,8 +752,14 @@ export const ValidationView: React.FC<ValidationViewProps> = ({
       : null;
   });
 
-  // Local copy of orders for interactive state
-  const [orders, setOrders] = useState<OrderItem[]>(() => INITIAL_ORDERS);
+  // Local copy of orders for interactive state (initialized from in-memory cache for instant navigation)
+  const [orders, setOrders] = useState<OrderItem[]>(() => {
+    const cached = getCachedOrders({ status: 'validation', limit: 100 });
+    if (cached?.items?.length) {
+      return cached.items.map((apiOrder) => mapApiOrderToOrderItem(apiOrder, isNl));
+    }
+    return [];
+  });
   const [currentNr, setCurrentNr] = useState(selectedOrderNr);
   const [, setLoadingOrder] = useState<boolean>(false);
   const [liveOrder, setLiveOrder] = useState<OrderItem | null>(null);
