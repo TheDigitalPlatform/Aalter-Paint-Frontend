@@ -754,7 +754,9 @@ export const ValidationView: React.FC<ValidationViewProps> = ({
 
   // Local copy of orders for interactive state (initialized from in-memory cache for instant navigation)
   const [orders, setOrders] = useState<OrderItem[]>(() => {
-    const cached = getCachedOrders({ status: 'validation', limit: 100 });
+    const cached =
+      getCachedOrders({ status: 'validation', limit: 100 }) ??
+      getCachedOrders({ limit: 100 });
     if (cached?.items?.length) {
       return cached.items.map((apiOrder) => mapApiOrderToOrderItem(apiOrder, isNl));
     }
@@ -1410,7 +1412,7 @@ loadDoc();
     );
   }, [orders]);
 
-  const queueIdx = queueList.findIndex((o) => o.nr === currentOrder.nr);
+  const queueIdx = currentOrder ? queueList.findIndex((o) => o.nr === currentOrder.nr) : -1;
 
   const displayQueueTotal =
     typeof liveQueueTotal === 'number' && liveQueueTotal > 0
@@ -1452,8 +1454,8 @@ loadDoc();
       if (!rawText) {
         const match = WAITING_ORDERS_DATA.find(
           (w) =>
-            w.nr === currentOrder.nr ||
-            (currentOrder.ref && w.ref && (w.ref === currentOrder.ref || currentOrder.ref.includes(w.ref)))
+            w.nr === currentOrder?.nr ||
+            (currentOrder?.ref && w.ref && (w.ref === currentOrder.ref || currentOrder.ref.includes(w.ref)))
         );
         if (match) {
           rawText = match.waitTxt;
@@ -1476,7 +1478,7 @@ loadDoc();
     }
 
     // 3. Fallback for demo orders
-    if (numVal === null && currentOrder.day && currentOrder.time) {
+    if (numVal === null && currentOrder?.day && currentOrder?.time) {
       numVal = 8;
       isMinutes = true;
     }
@@ -1599,13 +1601,13 @@ loadDoc();
     setRalDraft('');
     setLinesPage(1);
     return () => clearTimeout(scanTimer);
-  }, [currentOrder.nr]);
+  }, [currentOrder?.nr]);
 
   // Paginated order lines
   const paginatedLines = useMemo(() => {
     const startIndex = (linesPage - 1) * linesPageSize;
-    return (currentOrder.lines || []).slice(startIndex, startIndex + linesPageSize);
-  }, [currentOrder.lines, linesPage, linesPageSize]);
+    return (currentOrder?.lines || []).slice(startIndex, startIndex + linesPageSize);
+  }, [currentOrder?.lines, linesPage, linesPageSize]);
 
   // Auto-switch page if the selected line is on another page
   useEffect(() => {
@@ -1618,7 +1620,7 @@ loadDoc();
         }
       }
     }
-  }, [selLineId, linesPageSize, currentOrder.lines]);
+  }, [selLineId, linesPageSize, currentOrder?.lines]);
 
   // Customer contact info (purely dynamic from backend API extraction: email / PDF OCR)
   const contactPerson =
@@ -1649,7 +1651,7 @@ loadDoc();
     liveContact?.email ||
     (currentOrder as any)?.contact_email ||
     (currentOrder as any)?.contactInfo?.email ||
-    (currentOrder.from && !currentOrder.from.endsWith('@aalterpaint.be') ? currentOrder.from : null) ||
+    (currentOrder?.from && !currentOrder.from.endsWith('@aalterpaint.be') ? currentOrder.from : null) ||
     null;
 
   const contactPhone =
@@ -2637,6 +2639,19 @@ loadDoc();
     : isNl
     ? 'Klaar voor controle'
     : 'Ready for review';
+
+  if (!currentOrder) {
+    return (
+      <div className="animate-pulse" style={{ display: 'flex', flexDirection: 'column', gap: '20px', padding: '8px 0' }}>
+        <div style={{ height: '24px', width: '220px', borderRadius: '999px', background: '#E9EEF5' }} />
+        <div style={{ height: '84px', width: '100%', borderRadius: '10px', background: '#F1F5F9' }} />
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+          <div style={{ height: '260px', borderRadius: '10px', background: '#F1F5F9' }} />
+          <div style={{ height: '260px', borderRadius: '10px', background: '#F1F5F9' }} />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div key={`val-view-${currentOrder.nr}`} className="a-in" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
