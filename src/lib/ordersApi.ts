@@ -862,3 +862,146 @@ export async function correctOrderLine(
 
   return json.data;
 }
+
+// ---------------------------------------------------------------------------
+// Dashboard & Order Review Notifications (§8.7)
+// ---------------------------------------------------------------------------
+
+export interface ReviewNotificationItem {
+  id: number;
+  order_id?: number;
+  order_number?: string | null;
+  customer_name?: string | null;
+  trigger?: string | null;
+  channel?: string | null;
+  recipient?: string | null;
+  status: string;
+  title?: string | null;
+  message?: string | null;
+  error_message?: string | null;
+  provider_message_id?: string | null;
+  created_at?: string | null;
+  sent_at?: string | null;
+}
+
+export async function fetchDashboardNotifications(params: {
+  status?: string;
+  limit?: number;
+  offset?: number;
+} = {}): Promise<{ items: ReviewNotificationItem[]; total?: number }> {
+  const baseUrl = getApiBaseUrl();
+  const query = new URLSearchParams();
+  if (params.status) query.append('status', params.status);
+  if (params.limit !== undefined) query.append('limit', String(params.limit));
+  if (params.offset !== undefined) query.append('offset', String(params.offset));
+
+  const url = `${baseUrl}/orders/notifications${query.toString() ? `?${query.toString()}` : ''}`;
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: getAuthHeaders(),
+  });
+
+  if (response.status === 401) {
+    handleUnauthorizedSession();
+    throw new Error('Unauthorized');
+  }
+
+  const json = await response.json();
+  if (!response.ok || !json.success) {
+    throw new Error(json.message || 'Failed to fetch notifications');
+  }
+
+  const data = json.data;
+  if (Array.isArray(data)) {
+    return { items: data, total: data.length };
+  }
+  return {
+    items: data?.items || data?.notifications || [],
+    total: data?.total,
+  };
+}
+
+export async function updateNotificationStatus(
+  notificationId: number | string,
+  payload: {
+    status: string;
+    provider_message_id?: string;
+    error_message?: string;
+  }
+): Promise<ReviewNotificationItem> {
+  const baseUrl = getApiBaseUrl();
+  const response = await fetch(`${baseUrl}/orders/notifications/${notificationId}`, {
+    method: 'PATCH',
+    headers: {
+      ...getAuthHeaders(),
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (response.status === 401) {
+    handleUnauthorizedSession();
+    throw new Error('Unauthorized');
+  }
+
+  const json = await response.json();
+  if (!response.ok || !json.success) {
+    throw new Error(json.message || 'Failed to update notification status');
+  }
+
+  return json.data;
+}
+
+export async function createOrderNotification(
+  orderId: number | string,
+  payload: {
+    trigger: string;
+    channel?: string;
+    recipient?: string;
+    force?: boolean;
+  }
+): Promise<ReviewNotificationItem> {
+  const baseUrl = getApiBaseUrl();
+  const response = await fetch(`${baseUrl}/orders/${orderId}/notifications`, {
+    method: 'POST',
+    headers: {
+      ...getAuthHeaders(),
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ channel: 'dashboard', force: false, ...payload }),
+  });
+
+  if (response.status === 401) {
+    handleUnauthorizedSession();
+    throw new Error('Unauthorized');
+  }
+
+  const json = await response.json();
+  if (!response.ok || !json.success) {
+    throw new Error(json.message || 'Failed to create order notification');
+  }
+
+  return json.data;
+}
+
+export async function fetchOrderNotifications(
+  orderId: number | string
+): Promise<ReviewNotificationItem[]> {
+  const baseUrl = getApiBaseUrl();
+  const response = await fetch(`${baseUrl}/orders/${orderId}/notifications`, {
+    method: 'GET',
+    headers: getAuthHeaders(),
+  });
+
+  if (response.status === 401) {
+    handleUnauthorizedSession();
+    throw new Error('Unauthorized');
+  }
+
+  const json = await response.json();
+  if (!response.ok || !json.success) {
+    throw new Error(json.message || 'Failed to fetch order notifications');
+  }
+
+  return Array.isArray(json.data) ? json.data : json.data?.items || [];
+}

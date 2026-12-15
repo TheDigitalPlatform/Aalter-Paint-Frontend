@@ -766,6 +766,8 @@ export const ValidationView: React.FC<ValidationViewProps> = ({
   const [, setLoadingOrder] = useState<boolean>(false);
   const [liveOrder, setLiveOrder] = useState<OrderItem | null>(null);
   const [confirmingLineId, setConfirmingLineId] = useState<string | null>(null);
+  const [highlightArticleLineId, setHighlightArticleLineId] = useState<string | null>(null);
+  const articleSearchInputRefs = React.useRef<Record<string, HTMLInputElement | null>>({});
   const [attachments, setAttachments] = useState<EmailAttachmentItem[]>([]);
   const [loadingAttachments, setLoadingAttachments] = useState<boolean>(false);
   const [liveContact, setLiveContact] = useState<CustomerContactInfo | null>(null);
@@ -4395,7 +4397,10 @@ loadDoc();
                       // 1. Line is already confirmed and has no new edits made
                       // 2. Quantity is empty or invalid
                       // 3. API save in flight
+                      const needsArticleSelection = l.conf === 0 && !isArtChanged;
                       const isConfirmDisabled = (l.confirmed && !hasChanges) || !isQtyValid || confirmingLineId === l.id;
+                      const isConfirmVisuallyDisabled = isConfirmDisabled || needsArticleSelection;
+                      const isArticleHighlighted = highlightArticleLineId === l.id && needsArticleSelection;
 
                       return (
                         <>
@@ -4497,9 +4502,24 @@ loadDoc();
                             )}
 
                             {/* Search another article */}
-                            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '13px', fontWeight: 600, color: '#4D4D4D', flex: '1 1 220px' }}>
+                            <label
+                              style={{
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: '4px',
+                                fontSize: '13px',
+                                fontWeight: 600,
+                                color: isArticleHighlighted ? '#B91C1C' : '#4D4D4D',
+                                flex: '1 1 220px',
+                                padding: isArticleHighlighted ? '8px' : '0',
+                                borderRadius: isArticleHighlighted ? '6px' : '0',
+                                background: isArticleHighlighted ? '#FEF2F2' : 'transparent',
+                                border: isArticleHighlighted ? '1px solid #FCA5A5' : '1px solid transparent',
+                                transition: 'all 0.2s ease',
+                              }}
+                            >
                               <span>
-                                {isNl ? 'Ander artikel zoeken' : 'Search other article'}
+                                {isNl ? 'Selecteer het juiste artikel uit Business Centre' : 'Please select correct article from business centre'}
                                 {isArtChanged && (
                                   <span style={{ marginLeft: '8px', fontSize: '11px', color: '#D97706', fontWeight: 700 }}>
                                     ({isNl ? 'Concept' : 'Draft'}: {currentArt})
@@ -4513,7 +4533,8 @@ loadDoc();
                                   gap: '8px',
                                   height: '40px',
                                   padding: '0 10px',
-                                  border: `1px solid ${isArtChanged ? '#E20714' : '#C9C9C9'}`,
+                                  border: `1px solid ${isArticleHighlighted || isArtChanged ? '#E20714' : '#C9C9C9'}`,
+                                  boxShadow: isArticleHighlighted ? '0 0 0 3px rgba(226, 7, 20, 0.15)' : 'none',
                                   background: '#FFFFFF',
                                   color: '#242424',
                                 }}
@@ -4523,6 +4544,9 @@ loadDoc();
                                   <path d="M21 21l-4.35-4.35" />
                                 </svg>
                                 <input
+                                  ref={(el) => {
+                                    articleSearchInputRefs.current[l.id] = el;
+                                  }}
                                   type="search"
                                   className="no-focus-ring"
                                   value={artSearch}
@@ -4620,6 +4644,12 @@ loadDoc();
                                   </svg>
                                   {isNl ? 'Niet-opgeslagen wijzigingen (klik op bevestigen om op te slaan)' : 'Unsaved changes (click confirm to save)'}
                                 </span>
+                              ) : isArticleHighlighted ? (
+                                <span style={{ color: '#DC2626', fontWeight: 600 }}>
+                                  {isNl
+                                    ? 'Selecteer het juiste artikel uit Business Centre.'
+                                    : 'Please select correct article from business centre'}
+                                </span>
                               ) : !isQtyValid ? (
                                 <span style={{ color: '#DC2626', fontWeight: 500 }}>
                                   {isNl ? 'Vul eerst een geldige hoeveelheid in.' : 'Please enter a valid quantity first.'}
@@ -4632,20 +4662,35 @@ loadDoc();
                             </span>
 
                             <button
-                              onClick={() => handleConfirmLine(l.id)}
+                              onClick={() => {
+                                if (needsArticleSelection) {
+                                  setHighlightArticleLineId(l.id);
+                                  const inputEl = articleSearchInputRefs.current[l.id];
+                                  if (inputEl) {
+                                    inputEl.focus();
+                                    inputEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                  }
+                                  return;
+                                }
+                                setHighlightArticleLineId(null);
+                                handleConfirmLine(l.id);
+                              }}
                               disabled={isConfirmDisabled}
+                              aria-disabled={isConfirmVisuallyDisabled}
                               className="bd"
                               title={
                                 isConfirmDisabled && l.confirmed && !hasChanges
                                   ? (isNl ? 'Geen wijzigingen om te bevestigen' : 'No changes to confirm')
+                                  : needsArticleSelection
+                                  ? (isNl ? 'Selecteer eerst een artikel via Ander artikel zoeken' : 'Select a matching article first')
                                   : undefined
                               }
                               style={{
                                 minHeight: '40px',
                                 padding: '0 16px',
-                                background: isConfirmDisabled ? '#F3F4F6' : '#FFFFFF',
-                                color: isConfirmDisabled ? '#9CA3AF' : '#E20714',
-                                border: `1px solid ${isConfirmDisabled ? '#E5E7EB' : '#E20714'}`,
+                                background: isConfirmVisuallyDisabled ? '#F3F4F6' : '#FFFFFF',
+                                color: isConfirmVisuallyDisabled ? '#9CA3AF' : '#E20714',
+                                border: `1px solid ${isConfirmVisuallyDisabled ? '#E5E7EB' : '#E20714'}`,
                                 borderRadius: 0,
                                 fontWeight: 700,
                                 display: 'flex',
@@ -4654,8 +4699,8 @@ loadDoc();
                                 textTransform: 'uppercase',
                                 letterSpacing: '0.06em',
                                 fontSize: '12px',
-                                cursor: isConfirmDisabled ? 'not-allowed' : 'pointer',
-                                opacity: confirmingLineId === l.id ? 0.7 : isConfirmDisabled ? 0.75 : 1,
+                                cursor: isConfirmVisuallyDisabled ? 'not-allowed' : 'pointer',
+                                opacity: confirmingLineId === l.id ? 0.7 : isConfirmVisuallyDisabled ? 0.75 : 1,
                                 transition: 'all 0.15s ease-in-out',
                               }}
                             >

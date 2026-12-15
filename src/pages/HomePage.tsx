@@ -26,7 +26,11 @@ import {
 } from '../lib/ordersApi';
 import { User, LogOut, ChevronDown, ChevronUp, Shield } from 'lucide-react';
 import { toast } from 'sonner';
-import { NOTIFICATIONS_DATA } from '../data/mockData';
+import {
+  fetchDashboardNotifications,
+  updateNotificationStatus,
+  type ReviewNotificationItem,
+} from '../lib/ordersApi';
 
 export type ActiveModule = FrontendModuleId;
 
@@ -136,7 +140,7 @@ export const HomePage: React.FC<HomePageProps> = ({ initialModule = 'overview' }
   const [notifOpen, setNotifOpen] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const userDropdownRef = useRef<HTMLDivElement>(null);
-  const [notifications] = useState(NOTIFICATIONS_DATA);
+  const [notifications, setNotifications] = useState<ReviewNotificationItem[]>([]);
   const [notifRead, setNotifRead] = useState(false);
   const [ordersCount, setOrdersCount] = useState<number>(() => {
     try {
@@ -665,9 +669,38 @@ export const HomePage: React.FC<HomePageProps> = ({ initialModule = 'overview' }
     }
   };
 
-  const markAllRead = () => {
+  useEffect(() => {
+    let isCancelled = false;
+    const loadNotifications = () => {
+      fetchDashboardNotifications({ limit: 50 })
+        .then((res) => {
+          if (!isCancelled) {
+            setNotifications(res.items || []);
+            setNotifRead(false);
+          }
+        })
+        .catch(() => {});
+    };
+    loadNotifications();
+    const timer = setInterval(loadNotifications, 60000);
+    return () => {
+      isCancelled = true;
+      clearInterval(timer);
+    };
+  }, []);
+
+  const markAllRead = async () => {
+    const unread = notifications.filter((n) => n.status !== 'read');
+    setNotifications((prev) => prev.map((n) => ({ ...n, status: 'read' })));
     setNotifRead(true);
     setNotifOpen(false);
+    try {
+      await Promise.all(
+        unread.map((n) => updateNotificationStatus(n.id, { status: 'read' }))
+      );
+    } catch {
+      // ignore individual failures
+    }
   };
 
   const handleLogout = () => {
@@ -675,7 +708,9 @@ export const HomePage: React.FC<HomePageProps> = ({ initialModule = 'overview' }
     navigate('/login');
   };
 
-  const unreadCount = notifRead ? 0 : notifications.length;
+  const unreadCount = notifRead
+    ? 0
+    : notifications.filter((n) => n.status !== 'read').length;
 
   // Close profile dropdown on click outside
   useEffect(() => {
@@ -1309,46 +1344,88 @@ export const HomePage: React.FC<HomePageProps> = ({ initialModule = 'overview' }
                 </button>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', maxHeight: '420px', overflowY: 'auto' }}>
-                {notifications.map((n) => (
-                  <button
-                    key={n.id}
-                    className="row"
-                    style={{
-                      display: 'flex',
-                      gap: '12px',
-                      alignItems: 'flex-start',
-                      padding: '12px 16px',
-                      border: 0,
-                      borderBottom: '1px solid #EBEBEB',
-                      background: '#FFFFFF',
-                      textAlign: 'left',
-                    }}
-                  >
-                    <span
-                      style={{
-                        width: '8px',
-                        height: '8px',
-                        marginTop: '7px',
-                        background: n.color,
-                        borderRadius: '50%',
-                        flex: 'none',
-                      }}
-                    />
-                    <span style={{ display: 'flex', flexDirection: 'column', gap: '2px', flexGrow: 1 }}>
-                      <span style={{ fontSize: '14px', fontWeight: 600, color: '#1A1A1A' }}>{n.title}</span>
-                      <span style={{ fontSize: '13px', color: '#4D4D4D' }}>{n.sub}</span>
-                    </span>
-                    <span
-                      style={{
-                        fontFamily: "'IBM Plex Mono', monospace",
-                        fontSize: '12px',
-                        color: '#6B6B6B',
-                      }}
-                    >
-                      {n.time}
-                    </span>
-                  </button>
-                ))}
+                {notifications.length === 0 ? (
+                  <div style={{ padding: '20px 16px', fontSize: '13px', color: '#6B6B6B', textAlign: 'center' }}>
+                    {language === 'NL' ? 'Geen meldingen' : 'No notifications'}
+                  </div>
+                ) : (
+                  notifications.map((n) => {
+                    const isRead = n.status === 'read';
+                    const dotColor = isRead
+                      ? '#D1D5DB'
+                      : n.status === 'failed'
+                      ? '#B91C1C'
+                      : '#B91C1C';
+                    const titleText =
+                      n.title ||
+                      (n.order_number
+                        ? `${n.order_number}${n.trigger ? ` · ${n.trigger}` : ''}`
+                        : `Notification #${n.id}`);
+                    const subText =
+                      n.message ||
+                      n.error_message ||
+                      [n.customer_name, n.status].filter(Boolean).join(' · ');
+                    const timeStr = n.created_at
+                      ? new Date(n.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
+                      : '';
+
+                    return (
+                      <button
+                        key={n.id}
+                        className="row"
+                        onClick={() => {
+                          if (!isRead) {
+                            setNotifications((prev) =>
+                              prev.map((item) => (item.id === n.id ? { ...item, status: 'read' } : item))
+                            );
+                            updateNotificationStatus(n.id, { status: 'read' }).catch(() => {});
+                          }
+                          if (n.order_number) {
+                            setNotifOpen(false);
+                            handleNav('validation', n.order_number, n.order_id);
+                          }
+                        }}
+                        style={{
+                          display: 'flex',
+                          gap: '12px',
+                          alignItems: 'flex-start',
+                          padding: '12px 16px',
+                          border: 0,
+                          borderBottom: '1px solid #EBEBEB',
+                          background: isRead ? '#FAFAFA' : '#FFFFFF',
+                          textAlign: 'left',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <span
+                          style={{
+                            width: '8px',
+                            height: '8px',
+                            marginTop: '7px',
+                            background: dotColor,
+                            borderRadius: '50%',
+                            flex: 'none',
+                          }}
+                        />
+                        <span style={{ display: 'flex', flexDirection: 'column', gap: '2px', flexGrow: 1 }}>
+                          <span style={{ fontSize: '14px', fontWeight: isRead ? 500 : 600, color: isRead ? '#6B6B6B' : '#1A1A1A' }}>
+                            {titleText}
+                          </span>
+                          <span style={{ fontSize: '13px', color: '#4D4D4D' }}>{subText}</span>
+                        </span>
+                        <span
+                          style={{
+                            fontFamily: "'IBM Plex Mono', monospace",
+                            fontSize: '12px',
+                            color: '#6B6B6B',
+                          }}
+                        >
+                          {timeStr}
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
               </div>
               {hasPermission('institutions') && (
                 <div
