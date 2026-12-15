@@ -1672,16 +1672,16 @@ loadDoc();
 
   // Mailbox full & label
   const mbFull =
-    currentOrder.mb === 'bestel'
+    currentOrder?.mb === 'bestel'
       ? 'bestel@aalterpaint.be'
-      : currentOrder.mb === 'persoonlijk'
+      : currentOrder?.mb === 'persoonlijk'
       ? 'pieter.desmet@aalterpaint.be'
       : 'info@aalterpaint.be';
 
   const mbLabel =
-    currentOrder.mb === 'bestel'
+    currentOrder?.mb === 'bestel'
       ? 'bestel@'
-      : currentOrder.mb === 'persoonlijk'
+      : currentOrder?.mb === 'persoonlijk'
       ? isNl
         ? 'Persoonlijk'
         : 'Personal'
@@ -1735,7 +1735,7 @@ loadDoc();
     setCBccError('');
 
     const questions: string[] = [];
-    currentOrder.lines.forEach((l, i) => {
+    (currentOrder?.lines || []).forEach((l, i) => {
       const ask: string[] = [];
       if (l.qty === null || l.qty === undefined) {
         ask.push(isNl ? 'welke hoeveelheid mogen we noteren?' : 'what quantity should we register?');
@@ -1980,7 +1980,7 @@ loadDoc();
   // Blockers for approval
   const blockers = useMemo(() => {
     const list: string[] = [];
-    currentOrder.lines.forEach((l, i) => {
+    (currentOrder?.lines || []).forEach((l, i) => {
       const idx = i + 1;
       if (l.qty === null || l.qty === undefined || isNaN(l.qty)) {
         list.push(
@@ -1996,7 +1996,7 @@ loadDoc();
       }
     });
     return list;
-  }, [currentOrder.lines, isNl]);
+  }, [currentOrder?.lines, isNl]);
 
   const hasBlockers = blockers.length > 0;
 
@@ -2553,34 +2553,34 @@ loadDoc();
   }, [artSearch, bcSearchResults, isNl]);
 
   // Overall lines summary
-  const linesUnderThreshold = currentOrder.lines.filter((l) => l.conf < threshold).length;
-  const linesConfirmed = currentOrder.lines.filter((l) => l.confirmed).length;
+  const linesUnderThreshold = (currentOrder?.lines || []).filter((l) => l.conf < threshold).length;
+  const linesConfirmed = (currentOrder?.lines || []).filter((l) => l.confirmed).length;
 
   // Average confidence across order lines
   const avgOrderConf = useMemo(() => {
-    if (!currentOrder.lines || currentOrder.lines.length === 0) return 74;
+    if (!currentOrder?.lines || currentOrder.lines.length === 0) return 74;
     const sum = currentOrder.lines.reduce((acc, l) => acc + l.conf, 0);
     return Math.round(sum / currentOrder.lines.length);
-  }, [currentOrder.lines]);
+  }, [currentOrder?.lines]);
 
   // Overall check statistics for drawer summary
   const allChecksList = useMemo(() => {
     const list: Array<{ n: string; k: string; t: string }> = [];
-    currentOrder.lines.forEach((l) => {
+    (currentOrder?.lines || []).forEach((l) => {
       getLineChecks(l).forEach((c) => list.push(c));
     });
     return list;
-  }, [currentOrder.lines]);
+  }, [currentOrder?.lines]);
 
   const totalFails = allChecksList.filter((c) => c.k === 'fail').length;
   const totalMisses = allChecksList.filter((c) => c.k === 'miss').length;
 
-  const dynamicOcrScore = currentOrder.ocr ?? (currentOrder.klantConf || 85);
+  const dynamicOcrScore = currentOrder?.ocr ?? (currentOrder?.klantConf || 85);
   const insSummary = isNl
-    ? `${linesUnderThreshold} van ${currentOrder.lines.length} regels onder de drempel · ${
+    ? `${linesUnderThreshold} van ${(currentOrder?.lines || []).length} regels onder de drempel · ${
         totalFails ? `${totalFails} controle mislukt` : totalMisses ? `${totalMisses} veld onzeker` : 'controles in orde'
       } · OCR ${dynamicOcrScore}%`
-    : `${linesUnderThreshold} of ${currentOrder.lines.length} lines below threshold · ${
+    : `${linesUnderThreshold} of ${(currentOrder?.lines || []).length} lines below threshold · ${
         totalFails ? `${totalFails} check failed` : totalMisses ? `${totalMisses} field uncertain` : 'all checks passed'
       } · OCR ${dynamicOcrScore}%`;
 
@@ -2605,10 +2605,10 @@ loadDoc();
   };
 
   // Order status chip styling
-  const isApproved = currentOrder.st === 'goedgekeurd' || currentOrder.st === 'gesync';
-  const isRejected = currentOrder.st === 'afgewezen';
-  const isPending = !isApproved && !isRejected && currentOrder.st !== 'syncfout';
-  const isNeedsAttention = currentOrder.st === 'aandacht' || linesUnderThreshold > 0;
+  const isApproved = currentOrder?.st === 'goedgekeurd' || currentOrder?.st === 'gesync';
+  const isRejected = currentOrder?.st === 'afgewezen';
+  const isPending = !isApproved && !isRejected && currentOrder?.st !== 'syncfout';
+  const isNeedsAttention = currentOrder?.st === 'aandacht' || linesUnderThreshold > 0;
 
   const statusChipBg = isApproved
     ? '#E3F2E9'
@@ -4643,12 +4643,6 @@ loadDoc();
                                     <line x1="12" y1="16" x2="12.01" y2="16" />
                                   </svg>
                                   {isNl ? 'Niet-opgeslagen wijzigingen (klik op bevestigen om op te slaan)' : 'Unsaved changes (click confirm to save)'}
-                                </span>
-                              ) : isArticleHighlighted ? (
-                                <span style={{ color: '#DC2626', fontWeight: 600 }}>
-                                  {isNl
-                                    ? 'Selecteer het juiste artikel uit Business Centre.'
-                                    : 'Please select correct article from business centre'}
                                 </span>
                               ) : !isQtyValid ? (
                                 <span style={{ color: '#DC2626', fontWeight: 500 }}>
