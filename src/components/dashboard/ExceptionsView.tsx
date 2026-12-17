@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { INITIAL_ORDERS, type OrderItem, type OrderLine } from '../../data/mockData';
 import { useTranslation } from '../../context/LanguageContext';
 import type { Language } from '../../locales/loadLocale';
+import { fetchOrders, submitOrderToBc } from '../../lib/ordersApi';
 
 interface ExceptionsViewProps {
   language?: Language;
@@ -22,9 +23,51 @@ export const ExceptionsView: React.FC<ExceptionsViewProps> = ({
   const isNl = lang === 'NL';
 
   // Manage orders state locally for interactive retries and corrections
-  const [orders, setOrders] = useState<OrderItem[]>(() => INITIAL_ORDERS);
+  const [orders, setOrders] = useState<OrderItem[]>([]);
   const [fixOrderNr, setFixOrderNr] = useState<string | null>(null);
   const [syncingNrs, setSyncingNrs] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    let active = true;
+    fetchOrders({ limit: 100 })
+      .then((res) => {
+        if (!active) return;
+        const mapped: OrderItem[] = (res.items || [])
+          .filter((o) => {
+            const st = (o.status || '').toLowerCase();
+            return st === 'approved' || st === 'synchronized';
+          })
+          .map((o) => {
+            const syncSt = (o.sync_status || '').toLowerCase();
+            const orderSt = (o.status || '').toLowerCase();
+            let st: OrderItem['st'] = 'goedgekeurd';
+            if (orderSt === 'synchronized' || syncSt === 'synchronized') {
+              st = 'gesync';
+            } else if (syncSt === 'sync_failed' || syncSt === 'validation_failed') {
+              st = 'syncfout';
+            }
+            return {
+              nr: o.order_number || String(o.order_id),
+              klant: o.customer_name || o.bc_customer_display_name || '-',
+              st,
+              vo: o.bc_sales_order_number || '',
+              syncErr: o.sync_error_message || '',
+              attempts: o.sync_attempt_count || 0,
+              approvedBy: o.approved_by_user_id ? `User #${o.approved_by_user_id}` : userName,
+              approvedAt: o.approved_at ? new Date(o.approved_at).toLocaleDateString('nl-BE') : '',
+              syncAt: o.sync_completed_at ? new Date(o.sync_completed_at).toLocaleDateString('nl-BE') : '',
+              lines: [],
+            } as OrderItem;
+          });
+        setOrders(mapped);
+      })
+      .catch(() => {
+        if (active) setOrders(INITIAL_ORDERS);
+      });
+    return () => {
+      active = false;
+    };
+  }, [userName]);
 
   // Filter approved orders (all with outcomes in Business Central)
   const approvedAll = orders.filter(
@@ -39,7 +82,7 @@ export const ExceptionsView: React.FC<ExceptionsViewProps> = ({
   const fixOrder = fixOrderNr ? orders.find((o) => o.nr === fixOrderNr) : null;
 
   // Retry Business Central synchronization
-  const handleRetry = (nr: string) => {
+  const handleRetry = async (nr: string) => {
     setSyncingNrs((prev) => new Set(prev).add(nr));
     setOrders((prev) =>
       prev.map((o) => (o.nr === nr ? { ...o, st: 'goedgekeurd' } : o))
@@ -51,64 +94,64 @@ export const ExceptionsView: React.FC<ExceptionsViewProps> = ({
         : `Resending to Business Central started for ${nr}`
     );
 
-    setTimeout(() => {
-      setOrders((prev) => {
-        return prev.map((o) => {
-          if (o.nr !== nr) return o;
-
-          // Check if blocked article exists
-          const hasBlockedArt = o.lines.some((l: OrderLine) => l.art === 'PZN00220-20KG');
-          const isUnknownCust = o.unknownCustomer;
-
-          if (hasBlockedArt || isUnknownCust) {
-            const err = hasBlockedArt
-              ? isNl
-                ? 'Artikel PZN00220-20KG is geblokkeerd in Business Central.'
-                : 'Item PZN00220-20KG is blocked in Business Central.'
-              : o.syncErr;
-            toast.error(
-              isNl
-                ? `BC-sync mislukt voor ${nr}. Zie uitzonderingen.`
-                : `BC sync failed for ${nr}. See exceptions.`
-            );
-            return {
-              ...o,
-              st: 'syncfout',
-              syncErr: err,
-              attempts: (o.attempts || 1) + 1,
-            };
-          } else {
-            const newVo = o.vo || `VO-26-00${nr.replace(/\D/g, '').slice(-4)}`;
-            const nowTime = new Date().toLocaleDateString('nl-BE', {
-              day: '2-digit',
-              month: '2-digit',
-              year: 'numeric',
-              hour: '2-digit',
-              minute: '2-digit',
-            });
-            toast.success(
-              isNl
-                ? `Verkooporder ${newVo} aangemaakt in Business Central`
-                : `Sales order ${newVo} created in Business Central`
-            );
-            return {
-              ...o,
-              st: 'gesync',
-              vo: newVo,
-              syncAt: nowTime,
-              syncErr: '',
-              attempts: (o.attempts || 1) + 1,
-            };
-          }
-        });
+    try {
+      const res = await submitOrderToBc(nr, true);
+      const newVo =
+        res.bc_sales_order_number ||
+        `VO-26-00${nr.replace(/\D/g, '').slice(-4)}`;
+      const nowTime = new Date().toLocaleDateString('nl-BE', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
       });
-
+      toast.success(
+        isNl
+          ? `Verkooporder ${newVo} aangemaakt in Business Central`
+          : `Sales order ${newVo} created in Business Central`
+      );
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.nr === nr
+            ? {
+                ...o,
+                st: 'gesync',
+                vo: newVo,
+                syncAt: nowTime,
+                syncErr: '',
+                attempts: (o.attempts || 1) + 1,
+              }
+            : o
+        )
+      );
+    } catch (err) {
+      const errMsg =
+        err instanceof Error
+          ? err.message
+          : isNl
+            ? `BC-sync mislukt voor ${nr}.`
+            : `BC sync failed for ${nr}.`;
+      toast.error(errMsg);
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.nr === nr
+            ? {
+                ...o,
+                st: 'syncfout',
+                syncErr: errMsg,
+                attempts: (o.attempts || 1) + 1,
+              }
+            : o
+        )
+      );
+    } finally {
       setSyncingNrs((prev) => {
         const next = new Set(prev);
         next.delete(nr);
         return next;
       });
-    }, 1500);
+    }
   };
 
   // Apply proposed fix and re-synchronize

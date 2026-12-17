@@ -1005,3 +1005,162 @@ export async function fetchOrderNotifications(
 
   return Array.isArray(json.data) ? json.data : json.data?.items || [];
 }
+
+// ---------------------------------------------------------------------------
+// Sprint 8: Business Central Customer, Validation, Submission & Sync APIs
+// ---------------------------------------------------------------------------
+
+export interface OrderBcCustomerResponse {
+  order_id: number;
+  bc_customer_number?: string | null;
+  bc_customer_id?: string | null;
+  bc_customer_display_name?: string | null;
+}
+
+export interface OrderBcValidateResponse {
+  order_id: number;
+  valid: boolean;
+  customer?: {
+    number?: string | null;
+    id?: string | null;
+    display_name?: string | null;
+    blocked?: boolean;
+  } | null;
+  items: Array<{
+    bc_item_number: string;
+    ok: boolean;
+    blocked: boolean;
+    error_code?: string | null;
+  }>;
+  errors: Array<{
+    code: string;
+    message: string;
+    field?: string | null;
+    bc_item_number?: string | null;
+  }>;
+}
+
+export interface OrderBcSubmitResponse {
+  order_id: number;
+  sync_status: string;
+  bc_sales_order_id?: string | null;
+  bc_sales_order_number?: string | null;
+  bc_external_document_number?: string | null;
+  duplicate: boolean;
+  response?: Record<string, unknown> | null;
+}
+
+export interface OrderBcSyncStatus {
+  order_id: number;
+  status: string;
+  sync_status?: string | null;
+  sync_attempt_count: number;
+  sync_started_at?: string | null;
+  sync_completed_at?: string | null;
+  sync_error_code?: string | null;
+  sync_error_message?: string | null;
+  bc_customer_number?: string | null;
+  bc_customer_id?: string | null;
+  bc_customer_display_name?: string | null;
+  bc_sales_order_id?: string | null;
+  bc_sales_order_number?: string | null;
+  bc_external_document_number?: string | null;
+}
+
+export async function assignOrderBcCustomer(
+  orderId: number | string,
+  payload: { bc_customer_number?: string; resolve_from_name?: boolean }
+): Promise<OrderBcCustomerResponse> {
+  const baseUrl = getApiBaseUrl();
+  const response = await fetch(`${baseUrl}/orders/${orderId}/bc-customer`, {
+    method: 'POST',
+    headers: {
+      ...getAuthHeaders(),
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (response.status === 401) {
+    handleUnauthorizedSession();
+    throw new Error('Unauthorized');
+  }
+
+  const json = await response.json();
+  if (!response.ok || !json.success) {
+    throw new Error(json.message || 'Failed to assign Business Central customer');
+  }
+
+  return json.data;
+}
+
+export async function validateOrderForBc(
+  orderId: number | string
+): Promise<OrderBcValidateResponse> {
+  const baseUrl = getApiBaseUrl();
+  const response = await fetch(`${baseUrl}/orders/${orderId}/bc-validate`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+  });
+
+  if (response.status === 401) {
+    handleUnauthorizedSession();
+    throw new Error('Unauthorized');
+  }
+
+  const json = await response.json();
+  if (!response.ok || !json.success) {
+    throw new Error(json.message || 'Failed to validate order for Business Central');
+  }
+
+  return json.data;
+}
+
+export async function submitOrderToBc(
+  orderId: number | string,
+  force = false
+): Promise<OrderBcSubmitResponse> {
+  const baseUrl = getApiBaseUrl();
+  const response = await fetch(`${baseUrl}/orders/${orderId}/bc-submit`, {
+    method: 'POST',
+    headers: {
+      ...getAuthHeaders(),
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ force }),
+  });
+
+  if (response.status === 401) {
+    handleUnauthorizedSession();
+    throw new Error('Unauthorized');
+  }
+
+  const json = await response.json();
+  if (!response.ok || !json.success) {
+    throw new Error(json.message || 'Failed to submit order to Business Central');
+  }
+
+  return json.data;
+}
+
+export async function fetchOrderBcSync(
+  orderId: number | string
+): Promise<OrderBcSyncStatus> {
+  const baseUrl = getApiBaseUrl();
+  const response = await fetch(`${baseUrl}/orders/${orderId}/bc-sync`, {
+    method: 'GET',
+    headers: getAuthHeaders(),
+  });
+
+  if (response.status === 401) {
+    handleUnauthorizedSession();
+    throw new Error('Unauthorized');
+  }
+
+  const json = await response.json();
+  if (!response.ok || !json.success) {
+    throw new Error(json.message || 'Failed to fetch Business Central sync status');
+  }
+
+  return json.data;
+}
