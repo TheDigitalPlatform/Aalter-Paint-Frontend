@@ -33,7 +33,7 @@ export const ExceptionsView: React.FC<ExceptionsViewProps> = ({
       .then((res) => {
         if (!active) return;
         const mapped: OrderItem[] = (res.items || [])
-          .filter((o) => {
+          .filter((o: any) => {
             const st = (o.status || '').toLowerCase();
             const syncSt = (o.sync_status || '').toLowerCase();
             return (
@@ -43,7 +43,7 @@ export const ExceptionsView: React.FC<ExceptionsViewProps> = ({
               syncSt === 'validation_failed'
             );
           })
-          .map((o) => {
+          .map((o: any) => {
             const syncSt = (o.sync_status || '').toLowerCase();
             const orderSt = (o.status || '').toLowerCase();
             let st: OrderItem['st'] = 'goedgekeurd';
@@ -63,7 +63,7 @@ export const ExceptionsView: React.FC<ExceptionsViewProps> = ({
               approvedAt: o.approved_at ? new Date(o.approved_at).toLocaleDateString('nl-BE') : '',
               syncAt: o.sync_completed_at ? new Date(o.sync_completed_at).toLocaleDateString('nl-BE') : '',
               lines: [],
-            } as OrderItem;
+            } as unknown as OrderItem;
           });
         setOrders(mapped);
       })
@@ -618,7 +618,7 @@ export const ExceptionsView: React.FC<ExceptionsViewProps> = ({
             {approvedAll
               .slice()
               .sort((a, b) => (b.min || 0) - (a.min || 0))
-              .map((o) => {
+              .map((o: any) => {
                 const isSyncingThis = syncingNrs.has(o.nr);
                 const isFail = o.st === 'syncfout';
                 const isOk = o.st === 'gesync';

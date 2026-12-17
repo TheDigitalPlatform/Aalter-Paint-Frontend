@@ -6,6 +6,7 @@ export type FrontendModuleId =
   | 'orders'
   | 'validation'
   | 'exceptions'
+  | 'notifications'
   | 'institutions'
   | 'roles'
   | 'audit'
@@ -53,6 +54,7 @@ export interface DynamicRBACState extends DynamicRBACPayload {
 export function normalizeModuleKey(keyOrRoute: string): string {
   const clean = (keyOrRoute || '').trim().toLowerCase().replace(/^\/+/, '');
   if (clean === 'exceptions') return 'exceptions_bc_sync';
+  if (clean === 'notifications') return 'notifications';
   if (clean === 'roles') return 'roles_and_access';
   if (clean === 'audit') return 'audit_trail';
   if (clean === 'learning') return 'learning_loop';
@@ -66,6 +68,7 @@ export function normalizeModuleKey(keyOrRoute: string): string {
 export function backendKeyToRoute(backendKey: string): FrontendModuleId {
   const clean = (backendKey || '').trim().toLowerCase();
   if (clean === 'exceptions_bc_sync') return 'exceptions';
+  if (clean === 'notifications') return 'notifications';
   if (clean === 'roles_and_access') return 'roles';
   if (clean === 'audit_trail') return 'audit';
   if (clean === 'learning_loop') return 'learning';
@@ -88,6 +91,7 @@ export function getModuleDisplayName(moduleId: string, lang: 'NL' | 'EN' = 'NL')
     orders: { nl: 'Orders', en: 'Orders' },
     validation: { nl: 'Validatie', en: 'Validation' },
     exceptions_bc_sync: { nl: 'Uitzonderingen en BC-sync', en: 'Exceptions and BC-sync' },
+    notifications: { nl: 'Meldingen', en: 'Notifications' },
     institutions: { nl: 'Instellingen', en: 'Settings' },
     roles_and_access: { nl: 'Rollen en toegang', en: 'Roles and access' },
     audit_trail: { nl: 'Audittrail', en: 'Audit trail' },

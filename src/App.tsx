@@ -99,6 +99,7 @@ function AppRoutes() {
         <Route path="/validation" element={<HomePage initialModule="validation" />} />
         <Route path="/validation/:orderId" element={<HomePage initialModule="validation" />} />
         <Route path="/exceptions" element={<HomePage initialModule="exceptions" />} />
+        <Route path="/notifications" element={<HomePage initialModule="notifications" />} />
         <Route path="/institutions" element={<HomePage initialModule="institutions" />} />
         <Route path="/roles" element={<HomePage initialModule="roles" />} />
         <Route path="/audit" element={<HomePage initialModule="audit" />} />

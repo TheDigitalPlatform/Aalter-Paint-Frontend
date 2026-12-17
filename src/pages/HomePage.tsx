@@ -8,6 +8,7 @@ import { InsightsView } from '../components/dashboard/InsightsView';
 import { OrdersView } from '../components/dashboard/OrdersView';
 import { ValidationView } from '../components/dashboard/ValidationView';
 import { ExceptionsView } from '../components/dashboard/ExceptionsView';
+import { NotificationsView } from '../components/dashboard/NotificationsView';
 import { SettingsView } from '../components/dashboard/SettingsView';
 import { RolesView } from '../components/dashboard/RolesView';
 import { AuditView } from '../components/dashboard/AuditView';
@@ -98,6 +99,7 @@ export const HomePage: React.FC<HomePageProps> = ({ initialModule = 'overview' }
     if (p.includes('/validation')) return 'validation';
     if (p.includes('/orders')) return 'orders';
     if (p.includes('/exceptions')) return 'exceptions';
+    if (p.includes('/notifications')) return 'notifications';
     if (p.includes('/institutions')) return 'institutions';
     if (p.includes('/roles')) return 'roles';
     return initialModule || 'overview';
@@ -419,6 +421,23 @@ export const HomePage: React.FC<HomePageProps> = ({ initialModule = 'overview' }
   ];
 
   const manageNavItems: NavItem[] = [
+    {
+      id: 'notifications',
+      labelNl: 'Meldingen',
+      labelEn: 'Notifications',
+      badge: notifications.filter((n) => n.status !== 'read').length > 0
+        ? notifications.filter((n) => n.status !== 'read').length
+        : undefined,
+      badgeBg: '#FEF2F2',
+      badgeColor: '#B91C1C',
+      badgeBorder: '1px solid #FECACA',
+      icon: (active) => (
+        <svg className="i" viewBox="0 0 24 24" style={{ color: active ? '#E20714' : 'currentColor' }}>
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+        </svg>
+      ),
+    },
     {
       id: 'institutions',
       labelNl: 'Instellingen',
@@ -795,6 +814,8 @@ export const HomePage: React.FC<HomePageProps> = ({ initialModule = 'overview' }
             transition: 'width 0.25s cubic-bezier(0.4, 0, 0.2, 1), flex-basis 0.25s cubic-bezier(0.4, 0, 0.2, 1), padding 0.25s ease',
             overflowX: 'hidden',
             overflowY: 'auto',
+            scrollbarWidth: 'none',
+            msOverflowStyle: 'none',
             zIndex: 40,
           }}
         >
@@ -1371,7 +1392,7 @@ export const HomePage: React.FC<HomePageProps> = ({ initialModule = 'overview' }
                     {language === 'NL' ? 'Geen meldingen' : 'No notifications'}
                   </div>
                 ) : (
-                  notifications.map((n) => {
+                  notifications.slice(0, 5).map((n) => {
                     const isRead = n.status === 'read';
                     const dotColor = isRead
                       ? '#D1D5DB'
@@ -1449,23 +1470,25 @@ export const HomePage: React.FC<HomePageProps> = ({ initialModule = 'overview' }
                   })
                 )}
               </div>
-              {hasPermission('institutions') && (
+              {hasPermission('notifications') && (
                 <div
                   onClick={() => {
                     setNotifOpen(false);
-                    handleNav('institutions');
+                    handleNav('notifications');
                   }}
                   style={{
                     padding: '10px 16px',
                     fontSize: '12px',
-                    color: '#6B6B6B',
+                    fontWeight: 600,
+                    color: '#E20714',
                     cursor: 'pointer',
                     borderTop: '1px solid #EBEBEB',
+                    textAlign: 'center',
                   }}
                 >
                   {language === 'NL'
-                    ? 'Meldingskanalen stel je in onder Instellingen.'
-                    : 'Notification channels can be configured under Settings.'}
+                    ? 'Alle meldingen bekijken →'
+                    : 'View all notifications →'}
                 </div>
               )}
             </div>
@@ -1592,6 +1615,14 @@ export const HomePage: React.FC<HomePageProps> = ({ initialModule = 'overview' }
               userName={userName}
               onOpenOrder={(nr) => handleNav('validation', nr)}
               onNavigateToOrders={() => handleNav('orders')}
+            />
+          ) : activeModule === 'notifications' ? (
+            <NotificationsView
+              key="view-notifications"
+              language={language}
+              notifications={notifications}
+              onUpdateNotifications={setNotifications}
+              onOpenOrder={(nr, id) => handleNav('validation', nr, id)}
             />
           ) : activeModule === 'institutions' ? (
             <SettingsView
