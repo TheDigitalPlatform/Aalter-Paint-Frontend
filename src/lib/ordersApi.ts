@@ -432,6 +432,26 @@ export async function fetchValidationOrdersCount(): Promise<number> {
   return typeof json.data?.count === 'number' ? json.data.count : 0;
 }
 
+export async function fetchExceptionsOrdersCount(): Promise<number> {
+  const baseUrl = getApiBaseUrl();
+  const response = await fetch(`${baseUrl}/orders/exceptions/count`, {
+    method: 'GET',
+    headers: getAuthHeaders(),
+  });
+
+  if (response.status === 401) {
+    handleUnauthorizedSession();
+    throw new Error('Unauthorized');
+  }
+
+  const json = await response.json();
+  if (!response.ok || !json.success) {
+    throw new Error(json.message || 'Failed to fetch exceptions count');
+  }
+
+  return typeof json.data?.count === 'number' ? json.data.count : 0;
+}
+
 export interface EmailAttachmentItem {
   id: number;
   email_id: number;

@@ -19,6 +19,7 @@ import { getModuleDisplayName, type FrontendModuleId } from '../lib/rbac';
 import {
   fetchOrdersCount,
   fetchValidationOrdersCount,
+  fetchExceptionsOrdersCount,
   fetchWaitingForYouOrders,
   fetchOrdersTodaySummary,
   type WaitingOrderItem,
@@ -160,6 +161,15 @@ export const HomePage: React.FC<HomePageProps> = ({ initialModule = 'overview' }
     }
   });
 
+  const [exceptionsCount, setExceptionsCount] = useState<number>(() => {
+    try {
+      const cached = sessionStorage.getItem('live_exceptions_total');
+      return cached ? parseInt(cached, 10) : 0;
+    } catch {
+      return 0;
+    }
+  });
+
   const [viewingValidationDetail, setViewingValidationDetail] = useState<boolean>(() => {
     const rawId = initialOrderIdParam;
     const p = window.location.pathname.toLowerCase();
@@ -196,6 +206,18 @@ export const HomePage: React.FC<HomePageProps> = ({ initialModule = 'overview' }
         }
       } catch (err) {
         console.warn('fetchValidationOrdersCount failed:', err);
+      }
+
+      try {
+        const excTotal = await fetchExceptionsOrdersCount();
+        if (!isCancelled && typeof excTotal === 'number') {
+          setExceptionsCount(excTotal);
+          try {
+            sessionStorage.setItem('live_exceptions_total', String(excTotal));
+          } catch {}
+        }
+      } catch (err) {
+        console.warn('fetchExceptionsOrdersCount failed:', err);
       }
     };
 
@@ -381,7 +403,7 @@ export const HomePage: React.FC<HomePageProps> = ({ initialModule = 'overview' }
       id: 'exceptions',
       labelNl: 'Uitzonderingen en BC-sync',
       labelEn: 'Exceptions and BC-sync',
-      badge: 2,
+      badge: exceptionsCount,
       badgeBg: '#FEF2F2',
       badgeColor: '#B91C1C',
       badgeBorder: '1px solid #FECACA',

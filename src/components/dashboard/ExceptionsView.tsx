@@ -35,7 +35,13 @@ export const ExceptionsView: React.FC<ExceptionsViewProps> = ({
         const mapped: OrderItem[] = (res.items || [])
           .filter((o) => {
             const st = (o.status || '').toLowerCase();
-            return st === 'approved' || st === 'synchronized';
+            const syncSt = (o.sync_status || '').toLowerCase();
+            return (
+              st === 'synchronized' ||
+              syncSt === 'synchronized' ||
+              syncSt === 'sync_failed' ||
+              syncSt === 'validation_failed'
+            );
           })
           .map((o) => {
             const syncSt = (o.sync_status || '').toLowerCase();
@@ -347,7 +353,7 @@ export const ExceptionsView: React.FC<ExceptionsViewProps> = ({
               style={{
                 width: '8px',
                 height: '8px',
-                background: failCount > 0 ? '#A61B1B' : '#1F9D55',
+                background: '#A61B1B',
                 borderRadius: '50%',
                 display: 'block',
               }}
@@ -360,7 +366,7 @@ export const ExceptionsView: React.FC<ExceptionsViewProps> = ({
               fontWeight: 700,
               fontSize: '34px',
               lineHeight: 1,
-              color: failCount > 0 ? '#A61B1B' : '#11603B',
+              color: '#A61B1B',
               fontVariantNumeric: 'tabular-nums',
             }}
           >
