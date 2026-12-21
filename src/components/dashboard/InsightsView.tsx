@@ -36,23 +36,31 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
 
   useEffect(() => {
     let active = true;
-    fetchOperationalSummary()
-      .then((data) => {
-        if (active) setOperational(data);
-      })
-      .catch(() => {});
-    fetchNeedsAttentionSummary()
-      .then((data) => {
-        if (active) setNeedsAttention(data);
-      })
-      .catch(() => {});
-    fetchAiPerformanceSummary()
-      .then((data) => {
-        if (active) setAiPerf(data);
-      })
-      .catch(() => {});
+
+    const loadInsights = () => {
+      fetchOperationalSummary()
+        .then((data) => {
+          if (active) setOperational(data);
+        })
+        .catch(() => {});
+      fetchNeedsAttentionSummary()
+        .then((data) => {
+          if (active) setNeedsAttention(data);
+        })
+        .catch(() => {});
+      fetchAiPerformanceSummary()
+        .then((data) => {
+          if (active) setAiPerf(data);
+        })
+        .catch(() => {});
+    };
+
+    loadInsights();
+    const timer = setInterval(loadInsights, 60_000);
+
     return () => {
       active = false;
+      clearInterval(timer);
     };
   }, []);
 
