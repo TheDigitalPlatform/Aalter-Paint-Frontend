@@ -622,6 +622,38 @@ export async function fetchNeedsAttentionSummary(): Promise<NeedsAttentionData> 
   return json.data;
 }
 
+export interface AiPerformanceData {
+  avg_confidence: number;
+  total_lines: number;
+  distribution: {
+    high: number;
+    medium: number;
+    low: number;
+  };
+  orders_below_70: number;
+  corrected_matches: number;
+}
+
+export async function fetchAiPerformanceSummary(): Promise<AiPerformanceData> {
+  const baseUrl = getApiBaseUrl();
+  const response = await fetch(`${baseUrl}/orders/ai-performance`, {
+    method: 'GET',
+    headers: getAuthHeaders(),
+  });
+
+  if (response.status === 401) {
+    handleUnauthorizedSession();
+    throw new Error('Unauthorized');
+  }
+
+  const json = await response.json();
+  if (!response.ok || !json.success) {
+    throw new Error(json.message || 'Failed to fetch AI performance summary');
+  }
+
+  return json.data;
+}
+
 export async function fetchWaitingForYouOrders(limit: number = 10): Promise<WaitingOrdersResponseData> {
   const baseUrl = getApiBaseUrl();
   const response = await fetch(`${baseUrl}/orders/waiting-for-you?limit=${limit}`, {

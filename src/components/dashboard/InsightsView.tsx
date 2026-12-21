@@ -5,8 +5,10 @@ import { useLanguage } from '../../context/LanguageContext';
 import {
   fetchOperationalSummary,
   fetchNeedsAttentionSummary,
+  fetchAiPerformanceSummary,
   type OperationalSummaryData,
   type NeedsAttentionData,
+  type AiPerformanceData,
 } from '../../lib/ordersApi';
 
 interface InsightsViewProps {
@@ -30,6 +32,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
 
   const [operational, setOperational] = useState<OperationalSummaryData | null>(null);
   const [needsAttention, setNeedsAttention] = useState<NeedsAttentionData | null>(null);
+  const [aiPerf, setAiPerf] = useState<AiPerformanceData | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -41,6 +44,11 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
     fetchNeedsAttentionSummary()
       .then((data) => {
         if (active) setNeedsAttention(data);
+      })
+      .catch(() => {});
+    fetchAiPerformanceSummary()
+      .then((data) => {
+        if (active) setAiPerf(data);
       })
       .catch(() => {});
     return () => {
@@ -407,7 +415,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
               <span style={{ fontSize: '14px' }}>
                 {isNl ? 'Gemiddelde confidence' : 'Average confidence'}
               </span>
-              <ConfidenceBadge value={86} threshold={70} showLabel={true} />
+              <ConfidenceBadge value={aiPerf?.avg_confidence ?? 0} threshold={70} showLabel={true} />
             </span>
             <span
               style={{
@@ -417,7 +425,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
                 fontVariantNumeric: 'tabular-nums',
               }}
             >
-              86%
+              {aiPerf ? `${aiPerf.avg_confidence}%` : '0%'}
             </span>
           </div>
 
@@ -432,44 +440,61 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
             }}
           >
             <span style={{ fontSize: '14px' }}>
-              {isNl ? 'Verdeling van 21 orderregels' : 'Distribution of 21 order lines'}
+              {isNl
+                ? `Verdeling van ${aiPerf?.total_lines ?? 0} orderregels`
+                : `Distribution of ${aiPerf?.total_lines ?? 0} order lines`}
             </span>
             <span
               title={
                 isNl
-                  ? '14 regels 90% of hoger, 4 tussen 70% en 90%, 3 onder 70%'
-                  : '14 lines 90% or higher, 4 between 70% and 90%, 3 below 70%'
+                  ? `${aiPerf?.distribution.high ?? 0} regels 90% of hoger, ${aiPerf?.distribution.medium ?? 0} tussen 70% en 90%, ${aiPerf?.distribution.low ?? 0} onder 70%`
+                  : `${aiPerf?.distribution.high ?? 0} lines 90% or higher, ${aiPerf?.distribution.medium ?? 0} between 70% and 90%, ${aiPerf?.distribution.low ?? 0} below 70%`
               }
-              style={{ display: 'flex', gap: '2px', height: '12px' }}
+              style={{ display: 'flex', gap: '2px', height: '12px', background: '#F5F5F5' }}
             >
               <span
                 className="a-barx"
-                style={{ animationDelay: '300ms', display: 'block', width: '67%', background: '#1F9D55' }}
+                style={{
+                  animationDelay: '300ms',
+                  display: 'block',
+                  width: aiPerf && aiPerf.total_lines > 0 ? `${Math.round((aiPerf.distribution.high / aiPerf.total_lines) * 100)}%` : '0%',
+                  background: '#1F9D55',
+                }}
               />
               <span
                 className="a-barx"
-                style={{ animationDelay: '450ms', display: 'block', width: '19%', background: '#8CCBA6' }}
+                style={{
+                  animationDelay: '450ms',
+                  display: 'block',
+                  width: aiPerf && aiPerf.total_lines > 0 ? `${Math.round((aiPerf.distribution.medium / aiPerf.total_lines) * 100)}%` : '0%',
+                  background: '#8CCBA6',
+                }}
               />
               <span
                 className="a-barx"
-                style={{ animationDelay: '600ms', display: 'block', width: '14%', background: '#E8590C' }}
+                style={{
+                  animationDelay: '600ms',
+                  display: 'block',
+                  width: aiPerf && aiPerf.total_lines > 0 ? `${Math.round((aiPerf.distribution.low / aiPerf.total_lines) * 100)}%` : '0%',
+                  background: '#E8590C',
+                }}
               />
             </span>
             <span style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 18px', fontSize: '13px', color: '#4D4D4D' }}>
               <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <span style={{ width: '10px', height: '10px', background: '#1F9D55', display: 'block' }} />
                 {isNl ? '90% of hoger: ' : '90% or higher: '}
-                <strong style={{ color: '#1A1A1A' }}>14</strong>
+                <strong style={{ color: '#1A1A1A' }}>{aiPerf?.distribution.high ?? 0}</strong>
               </span>
               <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <span style={{ width: '10px', height: '10px', background: '#8CCBA6', display: 'block' }} />
                 {isNl ? '70% tot 90%: ' : '70% to 90%: '}
-                <strong style={{ color: '#1A1A1A' }}>4</strong>
+                <strong style={{ color: '#1A1A1A' }}>{aiPerf?.distribution.medium ?? 0}</strong>
               </span>
               <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <span style={{ width: '10px', height: '10px', background: '#E8590C', display: 'block' }} />
                 {isNl ? 'onder 70%: ' : 'below 70%: '}
-                <strong style={{ color: '#1A1A1A' }}>3</strong>
+                <strong style={{ color: '#1A1A1A' }}>{aiPerf?.distribution.low ?? 0}</strong>
               </span>
             </span>
           </div>
@@ -496,7 +521,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
                 fontVariantNumeric: 'tabular-nums',
               }}
             >
-              3
+              {aiPerf?.orders_below_70 ?? 0}
             </span>
           </div>
 
@@ -522,7 +547,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
                 fontVariantNumeric: 'tabular-nums',
               }}
             >
-              1
+              {aiPerf?.corrected_matches ?? 0}
             </span>
           </div>
         </section>
