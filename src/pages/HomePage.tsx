@@ -1515,6 +1515,7 @@ export const HomePage: React.FC<HomePageProps> = ({ initialModule = 'overview' }
               key="view-insights"
               language={language}
               onNavigateToOrders={() => handleNav('orders')}
+              onOpenOrder={(nr) => handleNav('validation', nr)}
               onNavigateToExceptions={() => handleNav('exceptions')}
               onNavigateToLearning={() => handleNav('learning')}
             />
@@ -1615,6 +1616,7 @@ export const HomePage: React.FC<HomePageProps> = ({ initialModule = 'overview' }
               userName={userName}
               onOpenOrder={(nr) => handleNav('validation', nr)}
               onNavigateToOrders={() => handleNav('orders')}
+              onOpenOrder={(nr) => handleNav('validation', nr)}
             />
           ) : activeModule === 'notifications' ? (
             <NotificationsView

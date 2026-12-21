@@ -650,17 +650,19 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
     },
     {
       id: 'ci-2',
-      value: insightsSummary ? insightsSummary.missing_quantities : 1,
+      value: insightsSummary ? insightsSummary.missing_quantities : 0,
       color: '#A61B1B',
       title: isNl ? 'ontbrekende hoeveelheden' : 'missing quantities',
       short: isNl ? 'openstaande orders controleren' : 'open orders to review',
       d: 120,
       onClick: () => {
+        if (!insightsSummary || insightsSummary.missing_quantities === 0) return;
         setFUncertain(false);
-        if (onOpenOrder) {
-          onOpenOrder('AP-26-04818');
-        } else {
-          setSearch('AP-26-04818');
+        const targetNr = (insightsSummary as any).missing_quantity_order_number;
+        if (targetNr && onOpenOrder) {
+          onOpenOrder(targetNr);
+        } else if (targetNr) {
+          setSearch(targetNr);
         }
       },
     },

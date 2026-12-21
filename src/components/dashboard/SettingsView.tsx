@@ -1,5 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import {
+  getConfidenceThreshold,
+  previewConfidenceThreshold,
+  updateConfidenceThreshold,
+  type QueueEffectSummary,
+} from '../../lib/settingsApi';
 import { INITIAL_ORDERS, type OrderItem } from '../../data/mockData';
 import { useTranslation } from '../../context/LanguageContext';
 import type { Language } from '../../locales/loadLocale';
@@ -175,10 +181,45 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [savedMailboxes, setSavedMailboxes] = useState<MailboxRule[]>(INITIAL_MAILBOXES);
 
   // 2. Confidence threshold state
-  const [threshold, setThreshold] = useState<number>(70);
+  const [threshold, setThreshold] = useState<number>(65);
   const [reqAll, setReqAll] = useState<boolean>(true);
-  const [draftThr, setDraftThr] = useState<number>(70);
+  const [draftThr, setDraftThr] = useState<number>(65);
   const [draftReqAll, setDraftReqAll] = useState<boolean>(true);
+  const [thrLoaded, setThrLoaded] = useState<boolean>(false);
+  const [savingThr, setSavingThr] = useState<boolean>(false);
+  const [queueEffect, setQueueEffect] = useState<QueueEffectSummary | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getConfidenceThreshold()
+      .then((data) => {
+        if (cancelled) return;
+        setThreshold(data.threshold_percent);
+        setDraftThr(data.threshold_percent);
+        setReqAll(data.require_all_lines_above_threshold);
+        setDraftReqAll(data.require_all_lines_above_threshold);
+        setQueueEffect(data.queue_effect);
+        setThrLoaded(true);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          console.error('Failed to load confidence threshold:', err);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!thrLoaded) return;
+    const timer = window.setTimeout(() => {
+      previewConfidenceThreshold(draftThr, draftReqAll)
+        .then((data) => setQueueEffect(data.queue_effect))
+        .catch((err) => console.error('Failed to preview confidence threshold:', err));
+    }, 200);
+    return () => window.clearTimeout(timer);
+  }, [draftThr, draftReqAll, thrLoaded]);
 
   // 3. Notification preferences state
   const [notif, setNotif] = useState<NotificationPreference[]>(INITIAL_NOTIFICATIONS);
@@ -207,12 +248,32 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   // Handlers for threshold
-  const handleSaveThr = () => {
-    setThreshold(draftThr);
-    setReqAll(draftReqAll);
-    toast.success(
-      isNl ? `Drempel opgeslagen: ${draftThr}%` : `Threshold saved: ${draftThr}%`
-    );
+  const handleSaveThr = async () => {
+    if (savingThr) return;
+    setSavingThr(true);
+    try {
+      const data = await updateConfidenceThreshold({
+        threshold_percent: draftThr,
+        require_all_lines_above_threshold: draftReqAll,
+      });
+      setThreshold(data.threshold_percent);
+      setDraftThr(data.threshold_percent);
+      setReqAll(data.require_all_lines_above_threshold);
+      setDraftReqAll(data.require_all_lines_above_threshold);
+      setQueueEffect(data.queue_effect);
+      toast.success(
+        isNl
+          ? `Drempel opgeslagen: ${data.threshold_percent}%`
+          : `Threshold saved: ${data.threshold_percent}%`
+      );
+    } catch (err: any) {
+      toast.error(
+        err?.message ||
+          (isNl ? 'Opslaan van drempel mislukt' : 'Failed to save threshold')
+      );
+    } finally {
+      setSavingThr(false);
+    }
   };
 
   // Handlers for notifications
@@ -261,13 +322,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     return reqAll ? u > 0 : avg < threshold;
   }).length;
 
+  const openCount = queueEffect ? queueEffect.open_orders_count : pendingOrders.length;
+  const previewDraftAtt = queueEffect ? queueEffect.projected_extra_attention_count : draftAtt;
+  const previewCurrentAtt = queueEffect ? queueEffect.current_extra_attention_count : currentAtt;
+
   const previewText = isNl
-    ? `met ${draftThr}% krijgen ${draftAtt} van de ${pendingOrders.length} open orders extra aandacht${
-        draftThr !== threshold ? ` (nu ${currentAtt})` : ''
-      }. Alle ${pendingOrders.length} worden nog steeds door een medewerker goedgekeurd.`
-    : `with ${draftThr}%, ${draftAtt} of the ${pendingOrders.length} open orders require extra attention${
-        draftThr !== threshold ? ` (currently ${currentAtt})` : ''
-      }. All ${pendingOrders.length} orders are still approved by an employee.`;
+    ? `met ${draftThr}% krijgen ${previewDraftAtt} van de ${openCount} open orders extra aandacht${
+        draftThr !== threshold || draftReqAll !== reqAll ? ` (nu ${previewCurrentAtt})` : ''
+      }. Alle ${openCount} worden nog steeds door een medewerker goedgekeurd.`
+    : `with ${draftThr}%, ${previewDraftAtt} of the ${openCount} open orders require extra attention${
+        draftThr !== threshold || draftReqAll !== reqAll ? ` (currently ${previewCurrentAtt})` : ''
+      }. All ${openCount} orders are still approved by an employee.`;
 
   return (
     <div className="a-in" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>

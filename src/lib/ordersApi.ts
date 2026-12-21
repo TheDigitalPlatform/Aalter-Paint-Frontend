@@ -554,6 +554,74 @@ export async function fetchOrdersTodaySummary(): Promise<OrdersTodaySummaryData>
   return json.data;
 }
 
+export interface OperationalSummaryData {
+  mailboxes: { mailbox: string; count: number }[];
+  avg_review_minutes: number;
+  bc_sync: {
+    synchronized: number;
+    total_submitted: number;
+    failed: number;
+    in_progress: number;
+  };
+  exceptions_count: number;
+}
+
+export async function fetchOperationalSummary(): Promise<OperationalSummaryData> {
+  const baseUrl = getApiBaseUrl();
+  const response = await fetch(`${baseUrl}/orders/operational-summary`, {
+    method: 'GET',
+    headers: getAuthHeaders(),
+  });
+
+  if (response.status === 401) {
+    handleUnauthorizedSession();
+    throw new Error('Unauthorized');
+  }
+
+  const json = await response.json();
+  if (!response.ok || !json.success) {
+    throw new Error(json.message || 'Failed to fetch operational summary');
+  }
+
+  return json.data;
+}
+
+export interface NeedsAttentionData {
+  uncertain_matches: { line_count: number; order_count: number; order_numbers?: string[] };
+  missing_qty_or_unit: { count: number; order_numbers: string[] };
+  waiting_over_4h: {
+    count: number;
+    longest_order_number: string | null;
+    longest_minutes: number;
+  };
+  failed_bc_sync: { count: number; order_numbers: string[] };
+  low_match_customers: {
+    count: number;
+    top_customer_name: string | null;
+    top_confidence: number | null;
+  };
+}
+
+export async function fetchNeedsAttentionSummary(): Promise<NeedsAttentionData> {
+  const baseUrl = getApiBaseUrl();
+  const response = await fetch(`${baseUrl}/orders/needs-attention`, {
+    method: 'GET',
+    headers: getAuthHeaders(),
+  });
+
+  if (response.status === 401) {
+    handleUnauthorizedSession();
+    throw new Error('Unauthorized');
+  }
+
+  const json = await response.json();
+  if (!response.ok || !json.success) {
+    throw new Error(json.message || 'Failed to fetch needs attention summary');
+  }
+
+  return json.data;
+}
+
 export async function fetchWaitingForYouOrders(limit: number = 10): Promise<WaitingOrdersResponseData> {
   const baseUrl = getApiBaseUrl();
   const response = await fetch(`${baseUrl}/orders/waiting-for-you?limit=${limit}`, {

@@ -1,13 +1,20 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { ConfidenceBadge } from '../common/ConfidenceBadge';
 import { type Language } from '../common/LanguageToggle';
 import { useLanguage } from '../../context/LanguageContext';
+import {
+  fetchOperationalSummary,
+  fetchNeedsAttentionSummary,
+  type OperationalSummaryData,
+  type NeedsAttentionData,
+} from '../../lib/ordersApi';
 
 interface InsightsViewProps {
   language?: Language;
   onNavigateToOrders?: () => void;
   onNavigateToExceptions?: () => void;
   onNavigateToLearning?: () => void;
+  onOpenOrder?: (orderNr: string) => void;
 }
 
 export const InsightsView: React.FC<InsightsViewProps> = ({
@@ -15,64 +22,145 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
   onNavigateToOrders,
   onNavigateToExceptions,
   onNavigateToLearning,
+  onOpenOrder,
 }) => {
   const { language: ctxLang } = useLanguage();
   const activeLang = language || ctxLang || 'NL';
   const isNl = activeLang === 'NL';
 
+  const [operational, setOperational] = useState<OperationalSummaryData | null>(null);
+  const [needsAttention, setNeedsAttention] = useState<NeedsAttentionData | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetchOperationalSummary()
+      .then((data) => {
+        if (active) setOperational(data);
+      })
+      .catch(() => {});
+    fetchNeedsAttentionSummary()
+      .then((data) => {
+        if (active) setNeedsAttention(data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const defaultMailboxes = [
+    { mailbox: 'ordering@aalterpaint.be', count: 0 },
+    { mailbox: 'info@aalterpaint.be', count: 0 },
+    { mailbox: 'bestel@aalterpaint.be', count: 0 },
+    { mailbox: isNl ? 'Persoonlijk (P. De Smet)' : 'Personal (P. De Smet)', count: 0 },
+  ];
+  const mailboxes =
+    operational?.mailboxes && operational.mailboxes.length > 0
+      ? operational.mailboxes
+      : defaultMailboxes;
+  const maxMailboxCount = Math.max(1, ...mailboxes.map((m) => m.count));
+
+  const umLines = needsAttention?.uncertain_matches.line_count ?? 0;
+  const umOrders = needsAttention?.uncertain_matches.order_count ?? 0;
+  const missingCount = needsAttention?.missing_qty_or_unit.count ?? 0;
+  const missingOrdersText = needsAttention?.missing_qty_or_unit.order_numbers.join(', ') || '—';
+  const waitCount = needsAttention?.waiting_over_4h.count ?? 0;
+  const waitLongestNr = needsAttention?.waiting_over_4h.longest_order_number;
+  const waitLongestMin = needsAttention?.waiting_over_4h.longest_minutes ?? 0;
+  const waitH = Math.floor(waitLongestMin / 60);
+  const waitM = waitLongestMin % 60;
+  const failedCount = needsAttention?.failed_bc_sync.count ?? 0;
+  const failedOrdersText = needsAttention?.failed_bc_sync.order_numbers.join(', ') || '—';
+  const lowCustCount = needsAttention?.low_match_customers.count ?? 0;
+  const lowCustName = needsAttention?.low_match_customers.top_customer_name;
+  const lowCustConf = needsAttention?.low_match_customers.top_confidence;
+
   const attentionItems = [
     {
       id: 'att-1',
-      value: 3,
+      value: umLines,
       color: '#8A3405',
       title: isNl ? 'Onzekere artikelmatches' : 'Uncertain article matches',
       text: isNl
-        ? 'onder de drempel van 70%, verspreid over 2 orders'
-        : 'below the threshold of 70%, spread over 2 orders',
+        ? `onder de drempel van 70%, verspreid over ${umOrders} orders`
+        : `below the threshold of 70%, spread over ${umOrders} orders`,
       cta: isNl ? 'Toon deze orders' : 'Show these orders',
-      action: onNavigateToOrders,
+      action: () => {
+        const nrs = needsAttention?.uncertain_matches.order_numbers;
+        if (umOrders === 1 && nrs && nrs.length === 1 && onOpenOrder) {
+          onOpenOrder(nrs[0]);
+        } else {
+          onNavigateToOrders?.();
+        }
+      },
       d: 80,
     },
     {
       id: 'att-2',
-      value: 1,
+      value: missingCount,
       color: '#A61B1B',
       title: isNl ? 'Ontbrekende hoeveelheid of eenheid' : 'Missing quantity or unit',
-      text: isNl ? 'in AP-26-04818' : 'in AP-26-04818',
+      text: missingCount > 0 ? `in ${missingOrdersText}` : isNl ? 'geen open orders' : 'no open orders',
       cta: isNl ? 'Open de order' : 'Open order',
-      action: onNavigateToOrders,
+      action: () => {
+        const nrs = needsAttention?.missing_qty_or_unit.order_numbers;
+        if (missingCount === 1 && nrs && nrs.length === 1 && onOpenOrder) {
+          onOpenOrder(nrs[0]);
+        } else {
+          onNavigateToOrders?.();
+        }
+      },
       d: 150,
     },
     {
       id: 'att-3',
-      value: 1,
+      value: waitCount,
       color: '#A61B1B',
       title: isNl ? 'Orders wachten langer dan 4 uur' : 'Orders waiting longer than 4 hours',
-      text: isNl ? 'langst wachtend: AP-26-04816 (4u 12m)' : 'longest waiting: AP-26-04816 (4h 12m)',
+      text: waitLongestNr
+        ? isNl
+          ? `langst wachtend: ${waitLongestNr} (${waitH}u ${waitM}m)`
+          : `longest waiting: ${waitLongestNr} (${waitH}h ${waitM}m)`
+        : isNl
+        ? 'geen wachtende orders > 4u'
+        : 'no orders waiting > 4h',
       cta: isNl ? 'Toon deze orders' : 'Show these orders',
-      action: onNavigateToOrders,
+      action: () => {
+        if (waitCount === 1 && waitLongestNr && onOpenOrder) {
+          onOpenOrder(waitLongestNr);
+        } else {
+          onNavigateToOrders?.();
+        }
+      },
       d: 220,
     },
     {
       id: 'att-4',
-      value: 2,
+      value: failedCount,
       color: '#A61B1B',
       title: isNl ? 'Mislukte BC-synchronisaties' : 'Failed BC synchronizations',
-      text: isNl
-        ? 'AP-26-04812, AP-26-04811 wachten op opvolging'
-        : 'AP-26-04812, AP-26-04811 waiting for follow-up',
+      text:
+        failedCount > 0
+          ? isNl
+            ? `${failedOrdersText} wachten op opvolging`
+            : `${failedOrdersText} waiting for follow-up`
+          : isNl
+          ? 'geen mislukte synchronisaties'
+          : 'no failed synchronizations',
       cta: isNl ? 'Naar uitzonderingen' : 'To exceptions',
       action: onNavigateToExceptions,
       d: 290,
     },
     {
       id: 'att-5',
-      value: 1,
+      value: lowCustCount,
       color: '#8A3405',
       title: isNl ? 'Klanten met lage matchkwaliteit' : 'Customers with low match quality',
-      text: isNl
-        ? 'Schilderwerken Peeters 72% (vandaag)'
-        : 'Schilderwerken Peeters 72% (today)',
+      text: lowCustName
+        ? `${lowCustName} ${lowCustConf ?? 0}%`
+        : isNl
+        ? 'geen klanten onder 75%'
+        : 'no customers below 75%',
       cta: isNl ? 'Toon orders' : 'Show orders',
       action: onNavigateToOrders,
       d: 360,
@@ -487,64 +575,58 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
               {isNl ? 'Bestelmails per mailbox' : 'Order emails per mailbox'}
             </span>
 
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'minmax(0, 190px) minmax(0, 1fr) 28px',
-                alignItems: 'center',
-                gap: '12px',
-              }}
-              title={isNl ? '4 bestelmails vandaag in info@aalterpaint.be' : '4 order emails today in info@aalterpaint.be'}
-            >
-              <span style={{ fontSize: '13px', color: '#4D4D4D' }}>info@aalterpaint.be</span>
-              <span style={{ display: 'block', height: '10px', background: '#F5F5F5' }}>
-                <span
-                  className="a-barx"
-                  style={{ animationDelay: '400ms', display: 'block', height: '10px', width: '100%', background: '#E20714' }}
-                />
+            {mailboxes.length === 0 ? (
+              <span style={{ fontSize: '13px', color: '#6B6B6B' }}>
+                {isNl ? 'Geen bestelmails vandaag' : 'No order emails today'}
               </span>
-              <span style={{ fontSize: '14px', fontWeight: 700, textAlign: 'right' }}>4</span>
-            </div>
-
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'minmax(0, 190px) minmax(0, 1fr) 28px',
-                alignItems: 'center',
-                gap: '12px',
-              }}
-              title={isNl ? '3 bestelmails vandaag in bestel@aalterpaint.be' : '3 order emails today in bestel@aalterpaint.be'}
-            >
-              <span style={{ fontSize: '13px', color: '#4D4D4D' }}>bestel@aalterpaint.be</span>
-              <span style={{ display: 'block', height: '10px', background: '#F5F5F5' }}>
-                <span
-                  className="a-barx"
-                  style={{ animationDelay: '400ms', display: 'block', height: '10px', width: '75%', background: '#E20714' }}
-                />
-              </span>
-              <span style={{ fontSize: '14px', fontWeight: 700, textAlign: 'right' }}>3</span>
-            </div>
-
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'minmax(0, 190px) minmax(0, 1fr) 28px',
-                alignItems: 'center',
-                gap: '12px',
-              }}
-              title={isNl ? '2 bestelmails vandaag in Persoonlijk (P. De Smet)' : '2 order emails today in Personal (P. De Smet)'}
-            >
-              <span style={{ fontSize: '13px', color: '#4D4D4D' }}>
-                {isNl ? 'Persoonlijk (P. De Smet)' : 'Personal (P. De Smet)'}
-              </span>
-              <span style={{ display: 'block', height: '10px', background: '#F5F5F5' }}>
-                <span
-                  className="a-barx"
-                  style={{ animationDelay: '400ms', display: 'block', height: '10px', width: '50%', background: '#E20714' }}
-                />
-              </span>
-              <span style={{ fontSize: '14px', fontWeight: 700, textAlign: 'right' }}>2</span>
-            </div>
+            ) : (
+              mailboxes.map((mb) => {
+                const pct = Math.round((mb.count / maxMailboxCount) * 100);
+                return (
+                  <div
+                    key={mb.mailbox}
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'minmax(0, 190px) minmax(0, 1fr) 28px',
+                      alignItems: 'center',
+                      gap: '12px',
+                    }}
+                    title={
+                      isNl
+                        ? `${mb.count} bestelmails vandaag in ${mb.mailbox}`
+                        : `${mb.count} order emails today in ${mb.mailbox}`
+                    }
+                  >
+                    <span
+                      style={{
+                        fontSize: '13px',
+                        color: '#4D4D4D',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {mb.mailbox}
+                    </span>
+                    <span style={{ display: 'block', height: '10px', background: '#F5F5F5' }}>
+                      <span
+                        className="a-barx"
+                        style={{
+                          animationDelay: '400ms',
+                          display: 'block',
+                          height: '10px',
+                          width: `${pct}%`,
+                          background: '#E20714',
+                        }}
+                      />
+                    </span>
+                    <span style={{ fontSize: '14px', fontWeight: 700, textAlign: 'right' }}>
+                      {mb.count}
+                    </span>
+                  </div>
+                );
+              })
+            )}
           </div>
 
           {/* Average review time */}
@@ -574,7 +656,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
                 fontVariantNumeric: 'tabular-nums',
               }}
             >
-              14 min
+              {operational ? `${operational.avg_review_minutes} min` : '—'}
             </span>
           </div>
 
@@ -594,7 +676,13 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
                 {isNl ? 'Synchronisatie met Business Central' : 'Synchronization with Business Central'}
               </span>
               <span style={{ fontSize: '12px', color: '#6B6B6B' }}>
-                {isNl ? '2 mislukt, 0 bezig' : '2 failed, 0 in progress'}
+                {operational
+                  ? isNl
+                    ? `${operational.bc_sync.failed} mislukt, ${operational.bc_sync.in_progress} bezig`
+                    : `${operational.bc_sync.failed} failed, ${operational.bc_sync.in_progress} in progress`
+                  : isNl
+                  ? '0 mislukt, 0 bezig'
+                  : '0 failed, 0 in progress'}
               </span>
             </span>
             <span
@@ -605,7 +693,9 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
                 fontVariantNumeric: 'tabular-nums',
               }}
             >
-              4 / 6
+              {operational
+                ? `${operational.bc_sync.synchronized} / ${operational.bc_sync.total_submitted}`
+                : '0 / 0'}
             </span>
           </div>
 
@@ -645,7 +735,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
                   color: '#A61B1B',
                 }}
               >
-                2
+                {operational ? operational.exceptions_count : 0}
               </span>
               <svg className="s arw" viewBox="0 0 24 24" style={{ color: '#E20714' }}>
                 <path d="M5 12h14M13 6l6 6-6 6" />
