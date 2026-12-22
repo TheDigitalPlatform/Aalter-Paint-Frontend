@@ -62,6 +62,10 @@ export const HomePage: React.FC<HomePageProps> = ({ initialModule = 'overview' }
   const { orderId: routeOrderId } = useParams<{ orderId?: string }>();
   const { language, setLanguage } = useLanguage();
 
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [location.pathname, location.search]);
+
   const getUrlOrderId = (): string | undefined => {
     if (routeOrderId) return routeOrderId;
     const match = window.location.pathname.match(/\/(?:validation|orders)\/([^/?#]+)/i);

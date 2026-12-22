@@ -1,9 +1,15 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   getConfidenceThreshold,
+  getNotificationPreferences,
+  getRecognitionRules,
   previewConfidenceThreshold,
   updateConfidenceThreshold,
+  updateNotificationPreferences,
+  updateRecognitionRules,
+  type MailboxRecognitionRuleItem,
+  type NotificationPreferenceItem,
   type QueueEffectSummary,
 } from '../../lib/settingsApi';
 import { INITIAL_ORDERS, type OrderItem } from '../../data/mockData';
@@ -13,19 +19,6 @@ import type { Language } from '../../locales/loadLocale';
 interface SettingsViewProps {
   language?: Language;
   userName?: string;
-}
-
-interface MailboxRule {
-  key: 'info' | 'bestel' | 'persoonlijk';
-  full: string;
-  descNl: string;
-  descEn: string;
-  on: boolean;
-  kw: string;
-  known: boolean;
-  pdf: boolean;
-  statNl: string;
-  statEn: string;
 }
 
 interface NotificationPreference {
@@ -46,45 +39,6 @@ interface OutlookTag {
   colorNameEn: string;
   label: string;
 }
-
-const INITIAL_MAILBOXES: MailboxRule[] = [
-  {
-    key: 'info',
-    full: 'info@aalterpaint.be',
-    descNl: 'Algemene mailbox',
-    descEn: 'General mailbox',
-    on: true,
-    kw: 'bestelling, bestelbon, order, PO',
-    known: true,
-    pdf: true,
-    statNl: 'Laatste 7 dagen: 41 bestelmails herkend, 268 andere mails ongemoeid',
-    statEn: 'Last 7 days: 41 order emails recognized, 268 other emails untouched',
-  },
-  {
-    key: 'bestel',
-    full: 'bestel@aalterpaint.be',
-    descNl: 'Bestelmailbox',
-    descEn: 'Order mailbox',
-    on: true,
-    kw: 'alle mails met bijlage',
-    known: false,
-    pdf: true,
-    statNl: 'Laatste 7 dagen: 96 bestelmails herkend, 7 andere mails ongemoeid',
-    statEn: 'Last 7 days: 96 order emails recognized, 7 other emails untouched',
-  },
-  {
-    key: 'persoonlijk',
-    full: 'pieter.desmet@aalterpaint.be',
-    descNl: 'Persoonlijke mailbox van Pieter De Smet',
-    descEn: 'Personal mailbox of Pieter De Smet',
-    on: true,
-    kw: 'bestelling, bestelbon, bestel',
-    known: true,
-    pdf: true,
-    statNl: 'Laatste 7 dagen: 12 bestelmails herkend, 143 andere mails ongemoeid',
-    statEn: 'Last 7 days: 12 order emails recognized, 143 other emails untouched',
-  },
-];
 
 const INITIAL_NOTIFICATIONS: NotificationPreference[] = [
   {
@@ -177,8 +131,59 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const isNl = lang === 'NL';
 
   // 1. Mailbox recognition rules state
-  const [mailboxes, setMailboxes] = useState<MailboxRule[]>(INITIAL_MAILBOXES);
-  const [savedMailboxes, setSavedMailboxes] = useState<MailboxRule[]>(INITIAL_MAILBOXES);
+  const [mailboxes, setMailboxes] = useState<MailboxRecognitionRuleItem[]>([]);
+  const [savedMailboxes, setSavedMailboxes] = useState<MailboxRecognitionRuleItem[]>([]);
+  const [loadingMb, setLoadingMb] = useState<boolean>(true);
+  const [mbError, setMbError] = useState<string | null>(null);
+  const [savingMb, setSavingMb] = useState<boolean>(false);
+  const isMbCleanRef = useRef<boolean>(true);
+
+  useEffect(() => {
+    isMbCleanRef.current = JSON.stringify(mailboxes) === JSON.stringify(savedMailboxes);
+  }, [mailboxes, savedMailboxes]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoadingMb(true);
+    setMbError(null);
+
+    const fetchRules = (isInitial: boolean) => {
+      getRecognitionRules()
+        .then((data) => {
+          if (cancelled) return;
+          const list = data.rules || [];
+          setSavedMailboxes(list);
+          if (isInitial || isMbCleanRef.current) {
+            setMailboxes(list);
+          }
+          setMbError(null);
+        })
+        .catch((err) => {
+          if (!cancelled && isInitial) {
+            console.error('Failed to load recognition rules:', err);
+            setMbError(
+              err?.message ||
+                (isNl
+                  ? 'Kon herkenningsregels niet laden'
+                  : 'Failed to load recognition rules')
+            );
+          }
+        })
+        .finally(() => {
+          if (!cancelled && isInitial) setLoadingMb(false);
+        });
+    };
+
+    fetchRules(true);
+    const intervalId = window.setInterval(() => {
+      fetchRules(false);
+    }, 60_000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+    };
+  }, [isNl]);
 
   // 2. Confidence threshold state
   const [threshold, setThreshold] = useState<number>(65);
@@ -222,7 +227,34 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   }, [draftThr, draftReqAll, thrLoaded]);
 
   // 3. Notification preferences state
-  const [notif, setNotif] = useState<NotificationPreference[]>(INITIAL_NOTIFICATIONS);
+  const [notifPrefs, setNotifPrefs] = useState<NotificationPreferenceItem[]>([]);
+  const [savedNotifPrefs, setSavedNotifPrefs] = useState<NotificationPreferenceItem[]>([]);
+  const [notificationEmails, setNotificationEmails] = useState<string[]>([]);
+  const [savedNotificationEmails, setSavedNotificationEmails] = useState<string[]>([]);
+  const [emailInput, setEmailInput] = useState<string>('');
+  const [savingNotif, setSavingNotif] = useState<boolean>(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    getNotificationPreferences()
+      .then((data) => {
+        if (cancelled) return;
+        const prefs = data.preferences || [];
+        const emails = data.notification_emails || [];
+        setNotifPrefs(prefs);
+        setSavedNotifPrefs(prefs);
+        setNotificationEmails(emails);
+        setSavedNotificationEmails(emails);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          console.error('Failed to load notification preferences:', err);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // 4. Outlook tags state
   const [tags, setTags] = useState<OutlookTag[]>(INITIAL_TAGS);
@@ -234,17 +266,38 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const isTagsClean = JSON.stringify(tags) === JSON.stringify(savedTags);
 
   // Handlers for mailbox recognition rules
-  const updateMailbox = (key: 'info' | 'bestel' | 'persoonlijk', patch: Partial<MailboxRule>) => {
+  const updateMailbox = (mailbox: string, patch: Partial<MailboxRecognitionRuleItem>) => {
     setMailboxes((prev) =>
-      prev.map((m) => (m.key === key ? { ...m, ...patch } : m))
+      prev.map((m) => (m.mailbox === mailbox ? { ...m, ...patch } : m))
     );
   };
 
-  const handleSaveMb = () => {
-    setSavedMailboxes(mailboxes);
-    toast.success(
-      isNl ? 'Herkenningsregels opgeslagen' : 'Recognition rules saved'
-    );
+  const handleSaveMb = async () => {
+    if (savingMb || isMbClean) return;
+    setSavingMb(true);
+    try {
+      const payload = mailboxes.map((m) => ({
+        mailbox: m.mailbox,
+        is_monitored: m.is_monitored,
+        keywords: m.keywords,
+        require_known_bc_sender: m.require_known_bc_sender,
+        require_pdf_or_scan_attachment: m.require_pdf_or_scan_attachment,
+      }));
+      const data = await updateRecognitionRules(payload);
+      const list = data.rules || [];
+      setMailboxes(list);
+      setSavedMailboxes(list);
+      toast.success(
+        isNl ? 'Herkenningsregels opgeslagen' : 'Recognition rules saved'
+      );
+    } catch (err: any) {
+      toast.error(
+        err?.message ||
+          (isNl ? 'Opslaan van herkenningsregels mislukt' : 'Failed to save recognition rules')
+      );
+    } finally {
+      setSavingMb(false);
+    }
   };
 
   // Handlers for threshold
@@ -277,16 +330,57 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   // Handlers for notifications
-  const toggleNotif = (key: string, channel: 'app' | 'mail' | 'push') => {
-    setNotif((prev) =>
-      prev.map((n) => (n.k === key ? { ...n, [channel]: !n[channel] } : n))
+  const toggleNotif = (eventKey: string, channel: 'in_app_enabled' | 'email_enabled') => {
+    setNotifPrefs((prev) =>
+      prev.map((n) => (n.event_key === eventKey ? { ...n, [channel]: !n[channel] } : n))
     );
   };
 
-  const handleSaveNotif = () => {
-    toast.success(
-      isNl ? 'Meldingsvoorkeuren opgeslagen' : 'Notification preferences saved'
-    );
+  const handleAddNotificationEmail = () => {
+    const cleaned = emailInput.trim().toLowerCase();
+    if (!cleaned || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned)) {
+      toast.error(isNl ? 'Ongeldig e-mailadres' : 'Invalid email address');
+      return;
+    }
+    if (!notificationEmails.includes(cleaned)) {
+      setNotificationEmails((prev) => [...prev, cleaned]);
+    }
+    setEmailInput('');
+  };
+
+  const handleRemoveNotificationEmail = (emailToRemove: string) => {
+    setNotificationEmails((prev) => prev.filter((e) => e !== emailToRemove));
+  };
+
+  const handleSaveNotif = async () => {
+    if (savingNotif) return;
+    setSavingNotif(true);
+    try {
+      const data = await updateNotificationPreferences({
+        preferences: notifPrefs.map((p) => ({
+          event_key: p.event_key,
+          in_app_enabled: p.in_app_enabled,
+          email_enabled: p.email_enabled,
+        })),
+        notification_emails: notificationEmails,
+      });
+      const prefs = data.preferences || [];
+      const emails = data.notification_emails || [];
+      setNotifPrefs(prefs);
+      setSavedNotifPrefs(prefs);
+      setNotificationEmails(emails);
+      setSavedNotificationEmails(emails);
+      toast.success(
+        isNl ? 'Meldingsvoorkeuren opgeslagen' : 'Notification preferences saved'
+      );
+    } catch (err: any) {
+      toast.error(
+        err?.message ||
+          (isNl ? 'Opslaan van meldingsvoorkeuren mislukt' : 'Failed to save notification preferences')
+      );
+    } finally {
+      setSavingNotif(false);
+    }
   };
 
   // Handlers for tags
@@ -402,32 +496,38 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <button
             className="bd"
             onClick={handleSaveMb}
-            disabled={isMbClean}
+            disabled={isMbClean || savingMb}
             style={{
               minHeight: '44px',
               padding: '0 16px',
               background: '#FFFFFF',
-              color: isMbClean ? '#8C8C8C' : '#E20714',
-              border: `1px solid ${isMbClean ? '#C9C9C9' : '#E20714'}`,
+              color: isMbClean || savingMb ? '#8C8C8C' : '#E20714',
+              border: `1px solid ${isMbClean || savingMb ? '#C9C9C9' : '#E20714'}`,
               borderRadius: 0,
               fontWeight: 700,
               textTransform: 'uppercase',
               letterSpacing: '0.06em',
               fontSize: '13px',
-              cursor: isMbClean ? 'not-allowed' : 'pointer',
-              opacity: isMbClean ? 0.5 : 1,
+              cursor: isMbClean || savingMb ? 'not-allowed' : 'pointer',
+              opacity: isMbClean || savingMb ? 0.5 : 1,
               transition: 'all 0.15s ease-in-out',
             }}
           >
-            {isNl ? 'Regels opslaan' : 'Save rules'}
+            {savingMb
+              ? isNl
+                ? 'Opslaan...'
+                : 'Saving...'
+              : isNl
+                ? 'Regels opslaan'
+                : 'Save rules'}
           </button>
         </div>
 
-        {/* 3 Mailboxes Grid */}
+        {/* Mailboxes Grid */}
         <style>{`
           .settings-mailboxes-grid {
             display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
             gap: 12px;
           }
           @media (max-width: 860px) {
@@ -440,13 +540,38 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           className="settings-mailboxes-grid"
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
             gap: '12px',
           }}
         >
-          {mailboxes.map((m) => (
+          {loadingMb && (
+            <div style={{ fontSize: '14px', color: '#4D4D4D', padding: '12px 0' }}>
+              {isNl ? 'Herkenningsregels laden...' : 'Loading recognition rules...'}
+            </div>
+          )}
+          {!loadingMb && mbError && (
             <div
-              key={m.key}
+              style={{
+                fontSize: '14px',
+                color: '#E20714',
+                background: '#FFF5F5',
+                border: '1px solid #F5C2C7',
+                padding: '12px',
+              }}
+            >
+              {mbError}
+            </div>
+          )}
+          {!loadingMb && !mbError && mailboxes.length === 0 && (
+            <div style={{ fontSize: '14px', color: '#4D4D4D', padding: '12px 0' }}>
+              {isNl
+                ? 'Geen mailbox-herkenningsregels gevonden.'
+                : 'No mailbox recognition rules found.'}
+            </div>
+          )}
+          {!loadingMb && !mbError && mailboxes.map((m) => (
+            <div
+              key={m.mailbox}
               style={{
                 border: '1px solid #DADADA',
                 padding: '16px',
@@ -468,10 +593,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               >
                 <span style={{ display: 'flex', flexDirection: 'column' }}>
                   <span style={{ fontWeight: 700, color: '#1A1A1A', fontSize: '15px' }}>
-                    {m.full}
+                    {m.mailbox}
                   </span>
                   <span style={{ fontSize: '13px', color: '#4D4D4D' }}>
-                    {isNl ? m.descNl : m.descEn}
+                    {m.label}
                   </span>
                 </span>
                 <label
@@ -488,8 +613,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 >
                   <input
                     type="checkbox"
-                    checked={m.on}
-                    onChange={(e) => updateMailbox(m.key, { on: e.target.checked })}
+                    checked={m.is_monitored}
+                    onChange={(e) => updateMailbox(m.mailbox, { is_monitored: e.target.checked })}
                     style={{ width: '18px', height: '18px', accentColor: '#E20714', cursor: 'pointer' }}
                   />
                   {isNl ? 'Bewaakt' : 'Monitored'}
@@ -510,8 +635,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 {isNl ? 'Trefwoorden in onderwerp of tekst' : 'Keywords in subject or text'}
                 <input
                   type="text"
-                  value={m.kw}
-                  onChange={(e) => updateMailbox(m.key, { kw: e.target.value })}
+                  value={m.keywords}
+                  onChange={(e) => updateMailbox(m.mailbox, { keywords: e.target.value })}
                   style={{
                     height: '40px',
                     padding: '0 10px',
@@ -539,8 +664,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               >
                 <input
                   type="checkbox"
-                  checked={m.known}
-                  onChange={(e) => updateMailbox(m.key, { known: e.target.checked })}
+                  checked={m.require_known_bc_sender}
+                  onChange={(e) => updateMailbox(m.mailbox, { require_known_bc_sender: e.target.checked })}
                   style={{ width: '18px', height: '18px', accentColor: '#E20714', cursor: 'pointer' }}
                 />
                 {isNl
@@ -562,8 +687,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               >
                 <input
                   type="checkbox"
-                  checked={m.pdf}
-                  onChange={(e) => updateMailbox(m.key, { pdf: e.target.checked })}
+                  checked={m.require_pdf_or_scan_attachment}
+                  onChange={(e) => updateMailbox(m.mailbox, { require_pdf_or_scan_attachment: e.target.checked })}
                   style={{ width: '18px', height: '18px', accentColor: '#E20714', cursor: 'pointer' }}
                 />
                 {isNl ? 'Bijlage is een PDF of scan' : 'Attachment is a PDF or scan'}
@@ -579,7 +704,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   lineHeight: 1.4,
                 }}
               >
-                {isNl ? m.statNl : m.statEn}
+                {isNl
+                  ? `Laatste 7 dagen: ${m.stats?.recognized_count_7d ?? 0} bestelmails herkend, ${m.stats?.untouched_count_7d ?? 0} andere mails ongemoeid`
+                  : `Last 7 days: ${m.stats?.recognized_count_7d ?? 0} order emails recognized, ${m.stats?.untouched_count_7d ?? 0} other emails untouched`}
               </span>
             </div>
           ))}
@@ -829,6 +956,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <button
             className="bd"
             onClick={handleSaveNotif}
+            disabled={savingNotif}
             style={{
               minHeight: '44px',
               padding: '0 16px',
@@ -840,21 +968,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               textTransform: 'uppercase',
               letterSpacing: '0.06em',
               fontSize: '13px',
-              cursor: 'pointer',
+              cursor: savingNotif ? 'not-allowed' : 'pointer',
+              opacity: savingNotif ? 0.6 : 1,
               transition: 'all 0.15s ease-in-out',
             }}
           >
-            {isNl ? 'Voorkeuren opslaan' : 'Save preferences'}
+            {savingNotif
+              ? isNl
+                ? 'Opslaan...'
+                : 'Saving...'
+              : isNl
+              ? 'Voorkeuren opslaan'
+              : 'Save preferences'}
           </button>
         </div>
 
         {/* Notifications Matrix Table */}
         <div style={{ overflowX: 'auto' }}>
-          <div style={{ minWidth: '560px' }}>
+          <div style={{ minWidth: '460px' }}>
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'minmax(240px, 1fr) 90px 90px 90px',
+                gridTemplateColumns: 'minmax(240px, 1fr) 90px 90px',
                 gap: '12px',
                 padding: '8px 12px',
                 borderBottom: '1px solid #DADADA',
@@ -867,15 +1002,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <span>{isNl ? 'Gebeurtenis' : 'Event'}</span>
               <span style={{ textAlign: 'center' }}>In-app</span>
               <span style={{ textAlign: 'center' }}>E-mail</span>
-              <span style={{ textAlign: 'center' }}>Push</span>
             </div>
 
-            {notif.map((n) => (
+            {notifPrefs.map((n) => (
               <div
-                key={n.k}
+                key={n.event_key}
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'minmax(240px, 1fr) 90px 90px 90px',
+                  gridTemplateColumns: 'minmax(240px, 1fr) 90px 90px',
                   gap: '12px',
                   padding: '12px',
                   borderBottom: '1px solid #EBEBEB',
@@ -884,13 +1018,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   color: '#242424',
                 }}
               >
-                <span style={{ fontWeight: 500 }}>{isNl ? n.labelNl : n.labelEn}</span>
+                <span style={{ fontWeight: 500 }}>{n.label}</span>
                 <span style={{ display: 'flex', justifyContent: 'center' }}>
                   <input
                     type="checkbox"
                     aria-label="In-app"
-                    checked={n.app}
-                    onChange={() => toggleNotif(n.k, 'app')}
+                    checked={n.in_app_enabled}
+                    onChange={() => toggleNotif(n.event_key, 'in_app_enabled')}
                     style={{ width: '18px', height: '18px', accentColor: '#E20714', cursor: 'pointer' }}
                   />
                 </span>
@@ -898,23 +1032,108 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <input
                     type="checkbox"
                     aria-label="E-mail"
-                    checked={n.mail}
-                    onChange={() => toggleNotif(n.k, 'mail')}
-                    style={{ width: '18px', height: '18px', accentColor: '#E20714', cursor: 'pointer' }}
-                  />
-                </span>
-                <span style={{ display: 'flex', justifyContent: 'center' }}>
-                  <input
-                    type="checkbox"
-                    aria-label="Push"
-                    checked={n.push}
-                    onChange={() => toggleNotif(n.k, 'push')}
+                    checked={n.email_enabled}
+                    onChange={() => toggleNotif(n.event_key, 'email_enabled')}
                     style={{ width: '18px', height: '18px', accentColor: '#E20714', cursor: 'pointer' }}
                   />
                 </span>
               </div>
             ))}
           </div>
+        </div>
+
+        {/* Notification recipient emails */}
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '8px',
+            padding: '12px',
+            background: '#FAFAFA',
+            border: '1px solid #EBEBEB',
+          }}
+        >
+          <label
+            htmlFor="notification-email-input"
+            style={{ fontSize: '13px', fontWeight: 600, color: '#242424' }}
+          >
+            {isNl ? 'E-mailadressen voor meldingen' : 'Notification emails'}
+          </label>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <input
+              id="notification-email-input"
+              type="email"
+              value={emailInput}
+              onChange={(e) => setEmailInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleAddNotificationEmail();
+                }
+              }}
+              placeholder={isNl ? 'naam@bedrijf.be' : 'ops@aalterpaint.be'}
+              style={{
+                flex: '1 1 240px',
+                minHeight: '38px',
+                padding: '6px 10px',
+                border: '1px solid #CCCCCC',
+                fontSize: '14px',
+              }}
+            />
+            <button
+              type="button"
+              onClick={handleAddNotificationEmail}
+              style={{
+                minHeight: '38px',
+                padding: '0 14px',
+                background: '#1A1A1A',
+                color: '#FFFFFF',
+                border: 'none',
+                fontSize: '13px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              {isNl ? 'Toevoegen' : 'Add'}
+            </button>
+          </div>
+          {notificationEmails.length > 0 && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '4px' }}>
+              {notificationEmails.map((email) => (
+                <span
+                  key={email}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '4px 8px',
+                    background: '#FFFFFF',
+                    border: '1px solid #DADADA',
+                    fontSize: '13px',
+                    color: '#242424',
+                  }}
+                >
+                  {email}
+                  <button
+                    type="button"
+                    aria-label={`Remove ${email}`}
+                    onClick={() => handleRemoveNotificationEmail(email)}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      color: '#E20714',
+                      cursor: 'pointer',
+                      fontWeight: 700,
+                      padding: 0,
+                      lineHeight: 1,
+                    }}
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 

@@ -89,3 +89,110 @@ export async function updateConfidenceThreshold(payload: {
   return parseJsonOrThrow<ConfidenceThresholdUpdateData>(res);
 }
 
+export interface MailboxRecognitionRuleStats {
+  recognized_count_7d: number;
+  untouched_count_7d: number;
+}
+
+export interface MailboxRecognitionRuleItem {
+  id: number;
+  mailbox: string;
+  label: string;
+  display_order: number;
+  is_monitored: boolean;
+  keywords: string;
+  require_known_bc_sender: boolean;
+  require_pdf_or_scan_attachment: boolean;
+  stats: MailboxRecognitionRuleStats;
+  updated_at?: string | null;
+  updated_by_user_id?: number | null;
+}
+
+export interface MailboxRecognitionRulesResponse {
+  rules: MailboxRecognitionRuleItem[];
+}
+
+export interface MailboxRecognitionRuleUpdateItem {
+  mailbox: string;
+  is_monitored: boolean;
+  keywords: string;
+  require_known_bc_sender: boolean;
+  require_pdf_or_scan_attachment: boolean;
+}
+
+export async function getRecognitionRules(): Promise<MailboxRecognitionRulesResponse> {
+  const res = await fetch(`${getApiBaseUrl()}/settings/recognition-rules`, {
+    method: 'GET',
+    headers: {
+      ...getAuthHeaders(),
+    },
+  });
+  return parseJsonOrThrow<MailboxRecognitionRulesResponse>(res);
+}
+
+export async function updateRecognitionRules(
+  rules: MailboxRecognitionRuleUpdateItem[]
+): Promise<MailboxRecognitionRulesResponse> {
+  const res = await fetch(`${getApiBaseUrl()}/settings/recognition-rules`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    body: JSON.stringify({ rules }),
+  });
+  return parseJsonOrThrow<MailboxRecognitionRulesResponse>(res);
+}
+
+export interface NotificationPreferenceItem {
+  id: number;
+  event_key: string;
+  label: string;
+  display_order: number;
+  in_app_enabled: boolean;
+  email_enabled: boolean;
+  updated_at?: string | null;
+  updated_by_user_id?: number | null;
+  updated_by_name?: string | null;
+}
+
+export interface NotificationPreferencesResponse {
+  preferences: NotificationPreferenceItem[];
+  notification_emails: string[];
+}
+
+export interface NotificationPreferenceUpdateItem {
+  event_key: string;
+  in_app_enabled: boolean;
+  email_enabled: boolean;
+}
+
+export interface NotificationPreferencesUpdateRequest {
+  preferences: NotificationPreferenceUpdateItem[];
+  notification_emails?: string[];
+}
+
+export async function getNotificationPreferences(): Promise<NotificationPreferencesResponse> {
+  const res = await fetch(`${getApiBaseUrl()}/settings/notification-preferences`, {
+    method: 'GET',
+    headers: {
+      ...getAuthHeaders(),
+    },
+  });
+  return parseJsonOrThrow<NotificationPreferencesResponse>(res);
+}
+
+export async function updateNotificationPreferences(
+  payload: NotificationPreferencesUpdateRequest
+): Promise<NotificationPreferencesResponse> {
+  const res = await fetch(`${getApiBaseUrl()}/settings/notification-preferences`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    body: JSON.stringify(payload),
+  });
+  return parseJsonOrThrow<NotificationPreferencesResponse>(res);
+}
+

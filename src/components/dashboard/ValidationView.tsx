@@ -370,6 +370,7 @@ function mapOrderDetailToOrderItem(apiOrder: OrderDetail, isNl: boolean): OrderI
     time,
     min,
     mb,
+    rawMailbox: apiOrder.mailbox || '',
     from:
       apiOrder.email_sender ||
       (apiOrder.mailbox ? `${apiOrder.mailbox}@aalterpaint.be` : 'info@aalterpaint.be'),
@@ -1671,21 +1672,20 @@ loadDoc();
     null;
 
   // Mailbox full & label
-  const mbFull =
-    currentOrder?.mb === 'bestel'
-      ? 'bestel@aalterpaint.be'
-      : currentOrder?.mb === 'persoonlijk'
-      ? 'pieter.desmet@aalterpaint.be'
-      : 'info@aalterpaint.be';
+  const rawMb = (currentOrder as any)?.rawMailbox || (currentOrder as any)?.mailbox || '';
+  const mbFull = rawMb.includes('@')
+    ? rawMb
+    : currentOrder?.mb === 'ordering'
+    ? 'ordering@aalterpaint.be'
+    : currentOrder?.mb === 'bestel'
+    ? 'bestel@aalterpaint.be'
+    : currentOrder?.mb === 'persoonlijk'
+    ? 'pieter.desmet@aalterpaint.be'
+    : rawMb
+    ? `${rawMb}@aalterpaint.be`
+    : 'info@aalterpaint.be';
 
-  const mbLabel =
-    currentOrder?.mb === 'bestel'
-      ? 'bestel@'
-      : currentOrder?.mb === 'persoonlijk'
-      ? isNl
-        ? 'Persoonlijk'
-        : 'Personal'
-      : 'info@';
+  const mbLabel = mbFull.includes('@') ? `${mbFull.split('@')[0]}@` : mbFull;
 
   // Pre-fill compose mail body when opened (with backend draft API integration)
   const handleOpenCompose = async () => {

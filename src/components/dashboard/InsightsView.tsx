@@ -67,8 +67,6 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
   const defaultMailboxes = [
     { mailbox: 'ordering@aalterpaint.be', count: 0 },
     { mailbox: 'info@aalterpaint.be', count: 0 },
-    { mailbox: 'bestel@aalterpaint.be', count: 0 },
-    { mailbox: isNl ? 'Persoonlijk (P. De Smet)' : 'Personal (P. De Smet)', count: 0 },
   ];
   const mailboxes =
     operational?.mailboxes && operational.mailboxes.length > 0
@@ -106,6 +104,9 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
         if (umOrders === 1 && nrs && nrs.length === 1 && onOpenOrder) {
           onOpenOrder(nrs[0]);
         } else {
+          try {
+            sessionStorage.setItem('orders_initial_filter', 'uncertain');
+          } catch {}
           onNavigateToOrders?.();
         }
       },
@@ -145,6 +146,9 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
         if (waitCount === 1 && waitLongestNr && onOpenOrder) {
           onOpenOrder(waitLongestNr);
         } else {
+          try {
+            sessionStorage.setItem('orders_initial_filter', 'long');
+          } catch {}
           onNavigateToOrders?.();
         }
       },
@@ -178,7 +182,12 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
         ? 'geen klanten onder 75%'
         : 'no customers below 75%',
       cta: isNl ? 'Toon orders' : 'Show orders',
-      action: onNavigateToOrders,
+      action: () => {
+        try {
+          sessionStorage.setItem('orders_initial_filter', 'uncertain');
+        } catch {}
+        onNavigateToOrders?.();
+      },
       d: 360,
     },
   ];

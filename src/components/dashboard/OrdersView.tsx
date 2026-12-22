@@ -140,8 +140,26 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   const [fStatus, setFStatus] = useState('alle');
   const [fMailbox, setFMailbox] = useState('alle');
   const [fAttention, setFAttention] = useState(false);
-  const [fLong, setFLong] = useState(false);
-  const [fUncertain, setFUncertain] = useState(false);
+  const [fLong, setFLong] = useState(() => {
+    try {
+      return sessionStorage.getItem('orders_initial_filter') === 'long';
+    } catch {
+      return false;
+    }
+  });
+  const [fUncertain, setFUncertain] = useState(() => {
+    try {
+      return sessionStorage.getItem('orders_initial_filter') === 'uncertain';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      sessionStorage.removeItem('orders_initial_filter');
+    } catch {}
+  }, []);
   const [sortKey, setSortKey] = useState<SortKey>('received');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
 
