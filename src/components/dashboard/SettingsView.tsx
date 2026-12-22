@@ -1123,6 +1123,36 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 : 'You can add multiple email addresses to receive notification alerts.'}
             </p>
           </div>
+
+          <button
+            className="bd"
+            type="button"
+            onClick={handleSaveNotif}
+            disabled={isNotifClean || savingNotif}
+            style={{
+              minHeight: '44px',
+              padding: '0 16px',
+              background: '#FFFFFF',
+              color: isNotifClean || savingNotif ? '#9E9E9E' : '#E20714',
+              border: `1px solid ${isNotifClean || savingNotif ? '#DADADA' : '#E20714'}`,
+              borderRadius: 0,
+              fontWeight: 700,
+              textTransform: 'uppercase',
+              letterSpacing: '0.06em',
+              fontSize: '13px',
+              cursor: isNotifClean || savingNotif ? 'not-allowed' : 'pointer',
+              opacity: isNotifClean || savingNotif ? 0.65 : 1,
+              transition: 'all 0.15s ease-in-out',
+            }}
+          >
+            {savingNotif
+              ? isNl
+                ? 'Opslaan...'
+                : 'Saving...'
+              : isNl
+              ? 'E-mail opslaan'
+              : 'Save email'}
+          </button>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -1156,34 +1186,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 fontSize: '14px',
               }}
             />
-            <button
-              type="button"
-              onClick={handleSaveNotif}
-              disabled={isNotifClean || savingNotif}
-              style={{
-                minHeight: '38px',
-                padding: '0 14px',
-                background: !isNotifClean && !savingNotif ? '#E20714' : '#FAFAFA',
-                color: !isNotifClean && !savingNotif ? '#FFFFFF' : '#9E9E9E',
-                border: `1px solid ${!isNotifClean && !savingNotif ? '#E20714' : '#DADADA'}`,
-                borderRadius: 0,
-                fontSize: '13px',
-                fontWeight: 700,
-                textTransform: 'uppercase',
-                letterSpacing: '0.06em',
-                cursor: isNotifClean || savingNotif ? 'not-allowed' : 'pointer',
-                opacity: isNotifClean || savingNotif ? 0.65 : 1,
-                transition: 'all 0.15s ease-in-out',
-              }}
-            >
-              {savingNotif
-                ? isNl
-                  ? 'Opslaan...'
-                  : 'Saving...'
-                : isNl
-                ? 'Opslaan'
-                : 'Save'}
-            </button>
           </div>
           {notificationEmails.length > 0 && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '4px' }}>
