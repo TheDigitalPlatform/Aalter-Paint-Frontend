@@ -263,6 +263,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   // Clean / Dirty checkers
   const isMbClean = JSON.stringify(mailboxes) === JSON.stringify(savedMailboxes);
   const isThrClean = draftThr === threshold && draftReqAll === reqAll;
+  const isNotifClean =
+    JSON.stringify(
+      notifPrefs.map((p) => ({
+        event_key: p.event_key,
+        in_app_enabled: p.in_app_enabled,
+        email_enabled: p.email_enabled,
+      }))
+    ) ===
+      JSON.stringify(
+        savedNotifPrefs.map((p) => ({
+          event_key: p.event_key,
+          in_app_enabled: p.in_app_enabled,
+          email_enabled: p.email_enabled,
+        }))
+      ) && JSON.stringify(notificationEmails) === JSON.stringify(savedNotificationEmails);
   const isTagsClean = JSON.stringify(tags) === JSON.stringify(savedTags);
 
   // Handlers for mailbox recognition rules
@@ -336,14 +351,38 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     );
   };
 
-  const handleAddNotificationEmail = () => {
-    const cleaned = emailInput.trim().toLowerCase();
-    if (!cleaned || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned)) {
-      toast.error(isNl ? 'Ongeldig e-mailadres' : 'Invalid email address');
-      return;
+  const addEmailsFromText = (rawText: string) => {
+    const parts = rawText
+      .split(/[\s,;]+/)
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
+    if (parts.length === 0) return;
+
+    const valid: string[] = [];
+    const invalid: string[] = [];
+    for (const part of parts) {
+      if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(part)) {
+        valid.push(part);
+      } else {
+        invalid.push(part);
+      }
     }
-    if (!notificationEmails.includes(cleaned)) {
-      setNotificationEmails((prev) => [...prev, cleaned]);
+
+    if (valid.length > 0) {
+      setNotificationEmails((prev) => {
+        const next = [...prev];
+        for (const v of valid) {
+          if (!next.includes(v)) next.push(v);
+        }
+        return next;
+      });
+    }
+    if (invalid.length > 0) {
+      toast.error(
+        isNl
+          ? `Ongeldig e-mailadres: ${invalid.join(', ')}`
+          : `Invalid email address: ${invalid.join(', ')}`
+      );
     }
     setEmailInput('');
   };
@@ -956,20 +995,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <button
             className="bd"
             onClick={handleSaveNotif}
-            disabled={savingNotif}
+            disabled={isNotifClean || savingNotif}
             style={{
               minHeight: '44px',
               padding: '0 16px',
               background: '#FFFFFF',
-              color: '#E20714',
-              border: '1px solid #E20714',
+              color: isNotifClean || savingNotif ? '#9E9E9E' : '#E20714',
+              border: `1px solid ${isNotifClean || savingNotif ? '#DADADA' : '#E20714'}`,
               borderRadius: 0,
               fontWeight: 700,
               textTransform: 'uppercase',
               letterSpacing: '0.06em',
               fontSize: '13px',
-              cursor: savingNotif ? 'not-allowed' : 'pointer',
-              opacity: savingNotif ? 0.6 : 1,
+              cursor: isNotifClean || savingNotif ? 'not-allowed' : 'pointer',
+              opacity: isNotifClean || savingNotif ? 0.65 : 1,
               transition: 'all 0.15s ease-in-out',
             }}
           >
@@ -1041,37 +1080,74 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             ))}
           </div>
         </div>
+      </section>
 
-        {/* Notification recipient emails */}
+      {/* ================= SECTION 3B: NOTIFICATION EMAILS ================= */}
+      <section
+        aria-label={isNl ? 'E-mailadressen voor meldingen' : 'Notification emails'}
+        style={{
+          background: '#FFFFFF',
+          border: '1px solid #DADADA',
+          borderRadius: 0,
+          padding: '20px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '14px',
+        }}
+      >
         <div
           style={{
             display: 'flex',
-            flexDirection: 'column',
-            gap: '8px',
-            padding: '12px',
-            background: '#FAFAFA',
-            border: '1px solid #EBEBEB',
+            flexWrap: 'wrap',
+            justifyContent: 'space-between',
+            gap: '12px',
+            alignItems: 'flex-start',
           }}
         >
-          <label
-            htmlFor="notification-email-input"
-            style={{ fontSize: '13px', fontWeight: 600, color: '#242424' }}
-          >
-            {isNl ? 'E-mailadressen voor meldingen' : 'Notification emails'}
-          </label>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            <h2
+              style={{
+                margin: 0,
+                fontFamily: "'Archivo', system-ui, sans-serif",
+                fontWeight: 700,
+                fontSize: '19px',
+                letterSpacing: 0,
+                color: '#1A1A1A',
+              }}
+            >
+              {isNl ? 'E-mailadressen voor meldingen' : 'Notification emails'}
+            </h2>
+            <p style={{ margin: 0, fontSize: '13px', color: '#6B6B6B' }}>
+              {isNl
+                ? 'U kunt meerdere e-mailadressen toevoegen om e-mailmeldingen te ontvangen.'
+                : 'You can add multiple email addresses to receive notification alerts.'}
+            </p>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             <input
               id="notification-email-input"
-              type="email"
+              type="text"
               value={emailInput}
               onChange={(e) => setEmailInput(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') {
+                if (e.key === 'Enter' || e.key === ',' || e.key === ' ') {
                   e.preventDefault();
-                  handleAddNotificationEmail();
+                  if (emailInput.trim()) {
+                    addEmailsFromText(emailInput);
+                  }
                 }
               }}
-              placeholder={isNl ? 'naam@bedrijf.be' : 'ops@aalterpaint.be'}
+              onPaste={(e) => {
+                const pasted = e.clipboardData.getData('text');
+                if (pasted && /[\s,;]/.test(pasted)) {
+                  e.preventDefault();
+                  addEmailsFromText(`${emailInput} ${pasted}`);
+                }
+              }}
+              placeholder={isNl ? 'bijv. naam@bedrijf.be, team@aalterpaint.be' : 'e.g. ops@aalterpaint.be, admin@aalterpaint.be'}
               style={{
                 flex: '1 1 240px',
                 minHeight: '38px',
@@ -1082,19 +1158,31 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             />
             <button
               type="button"
-              onClick={handleAddNotificationEmail}
+              onClick={handleSaveNotif}
+              disabled={isNotifClean || savingNotif}
               style={{
                 minHeight: '38px',
                 padding: '0 14px',
-                background: '#1A1A1A',
-                color: '#FFFFFF',
-                border: 'none',
+                background: !isNotifClean && !savingNotif ? '#E20714' : '#FAFAFA',
+                color: !isNotifClean && !savingNotif ? '#FFFFFF' : '#9E9E9E',
+                border: `1px solid ${!isNotifClean && !savingNotif ? '#E20714' : '#DADADA'}`,
+                borderRadius: 0,
                 fontSize: '13px',
-                fontWeight: 600,
-                cursor: 'pointer',
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                letterSpacing: '0.06em',
+                cursor: isNotifClean || savingNotif ? 'not-allowed' : 'pointer',
+                opacity: isNotifClean || savingNotif ? 0.65 : 1,
+                transition: 'all 0.15s ease-in-out',
               }}
             >
-              {isNl ? 'Toevoegen' : 'Add'}
+              {savingNotif
+                ? isNl
+                  ? 'Opslaan...'
+                  : 'Saving...'
+                : isNl
+                ? 'Opslaan'
+                : 'Save'}
             </button>
           </div>
           {notificationEmails.length > 0 && (
@@ -1107,7 +1195,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     alignItems: 'center',
                     gap: '6px',
                     padding: '4px 8px',
-                    background: '#FFFFFF',
+                    background: '#FAFAFA',
                     border: '1px solid #DADADA',
                     fontSize: '13px',
                     color: '#242424',
@@ -1134,6 +1222,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               ))}
             </div>
           )}
+          <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#6B6B6B' }}>
+            {isNl
+              ? 'Druk op Enter, komma of spatie om een e-mail toe te voegen. Meerdere door komma’s gescheiden e-mails plakken wordt ondersteund.'
+              : 'Press Enter, comma, or space to add an email. Pasting multiple comma-separated emails is supported.'}
+          </p>
         </div>
       </section>
 
