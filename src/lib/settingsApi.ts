@@ -196,3 +196,60 @@ export async function updateNotificationPreferences(
   return parseJsonOrThrow<NotificationPreferencesResponse>(res);
 }
 
+export type OutlookStageKey =
+  | 'email_recognized'
+  | 'awaiting_check'
+  | 'approved'
+  | 'rejected';
+
+export interface OutlookTagSettingItem {
+  id: number;
+  stage_key: OutlookStageKey;
+  label: string;
+  color: string;
+  graph_color_preset: string;
+  tag_name: string;
+  display_order: number;
+  updated_at?: string | null;
+  updated_by_user_id?: number | null;
+  updated_by_name?: string | null;
+}
+
+export interface OutlookTagsResponse {
+  tags: OutlookTagSettingItem[];
+  managed_tag_names: string[];
+}
+
+export interface OutlookTagUpdateItem {
+  stage_key: OutlookStageKey;
+  tag_name: string;
+}
+
+export interface OutlookTagsUpdateRequest {
+  tags: OutlookTagUpdateItem[];
+}
+
+export async function getOutlookTags(): Promise<OutlookTagsResponse> {
+  const res = await fetch(`${getApiBaseUrl()}/settings/outlook-tags`, {
+    method: 'GET',
+    headers: {
+      ...getAuthHeaders(),
+    },
+  });
+  return parseJsonOrThrow<OutlookTagsResponse>(res);
+}
+
+export async function updateOutlookTags(
+  payload: OutlookTagsUpdateRequest
+): Promise<OutlookTagsResponse> {
+  const res = await fetch(`${getApiBaseUrl()}/settings/outlook-tags`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    body: JSON.stringify(payload),
+  });
+  return parseJsonOrThrow<OutlookTagsResponse>(res);
+}
+

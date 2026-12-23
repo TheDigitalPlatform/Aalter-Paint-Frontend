@@ -3,13 +3,17 @@ import { toast } from 'sonner';
 import {
   getConfidenceThreshold,
   getNotificationPreferences,
+  getOutlookTags,
   getRecognitionRules,
   previewConfidenceThreshold,
   updateConfidenceThreshold,
   updateNotificationPreferences,
+  updateOutlookTags,
   updateRecognitionRules,
   type MailboxRecognitionRuleItem,
   type NotificationPreferenceItem,
+  type OutlookStageKey,
+  type OutlookTagSettingItem,
   type QueueEffectSummary,
 } from '../../lib/settingsApi';
 import { INITIAL_ORDERS, type OrderItem } from '../../data/mockData';
@@ -259,6 +263,61 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   // 4. Outlook tags state
   const [tags, setTags] = useState<OutlookTag[]>(INITIAL_TAGS);
   const [savedTags, setSavedTags] = useState<OutlookTag[]>(INITIAL_TAGS);
+  const [savingTags, setSavingTags] = useState<boolean>(false);
+  const isTagsDirtyRef = useRef<boolean>(false);
+
+  const stageToLocalKey: Record<OutlookStageKey, OutlookTag['k']> = {
+    email_recognized: 'ontvangen',
+    awaiting_check: 'review',
+    approved: 'ok',
+    rejected: 'nok',
+  };
+  const localKeyToStage: Record<OutlookTag['k'], OutlookStageKey> = {
+    ontvangen: 'email_recognized',
+    review: 'awaiting_check',
+    ok: 'approved',
+    nok: 'rejected',
+  };
+
+  const mergeApiTags = (apiTags: OutlookTagSettingItem[]): OutlookTag[] => {
+    const byLocalKey = new Map<OutlookTag['k'], OutlookTagSettingItem>();
+    for (const item of apiTags) {
+      const localKey = stageToLocalKey[item.stage_key];
+      if (localKey) byLocalKey.set(localKey, item);
+    }
+    return INITIAL_TAGS.map((base) => {
+      const match = byLocalKey.get(base.k);
+      return match ? { ...base, label: match.tag_name } : base;
+    });
+  };
+
+  useEffect(() => {
+    isTagsDirtyRef.current = JSON.stringify(tags) !== JSON.stringify(savedTags);
+  }, [tags, savedTags]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const fetchTags = async () => {
+      try {
+        const data = await getOutlookTags();
+        if (cancelled || !data?.tags) return;
+        const merged = mergeApiTags(data.tags);
+        setSavedTags(merged);
+        if (!isTagsDirtyRef.current) {
+          setTags(merged);
+        }
+      } catch (err) {
+        // Keep existing state on background poll failure
+      }
+    };
+
+    fetchTags();
+    const intervalId = window.setInterval(fetchTags, 60_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+    };
+  }, []);
 
   // Clean / Dirty checkers
   const isMbClean = JSON.stringify(mailboxes) === JSON.stringify(savedMailboxes);
@@ -429,11 +488,31 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     );
   };
 
-  const handleSaveTags = () => {
-    setSavedTags(tags);
-    toast.success(
-      isNl ? 'Outlook-tags opgeslagen' : 'Outlook tags saved'
-    );
+  const handleSaveTags = async () => {
+    if (savingTags || isTagsClean) return;
+    setSavingTags(true);
+    try {
+      const payload = {
+        tags: tags.map((t) => ({
+          stage_key: localKeyToStage[t.k],
+          tag_name: t.label.trim(),
+        })),
+      };
+      const data = await updateOutlookTags(payload);
+      const merged = data?.tags ? mergeApiTags(data.tags) : tags;
+      setTags(merged);
+      setSavedTags(merged);
+      toast.success(
+        isNl ? 'Outlook-tags opgeslagen' : 'Outlook tags saved'
+      );
+    } catch (err: any) {
+      toast.error(
+        err?.message ||
+          (isNl ? 'Kon Outlook-tags niet opslaan' : 'Failed to save Outlook tags')
+      );
+    } finally {
+      setSavingTags(false);
+    }
   };
 
   // Calculate dynamic queue preview effect from INITIAL_ORDERS
@@ -1277,24 +1356,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <button
             className="bd"
             onClick={handleSaveTags}
-            disabled={isTagsClean}
+            disabled={savingTags || isTagsClean}
             style={{
               minHeight: '38px',
               padding: '0 16px',
               background: '#FFFFFF',
-              color: isTagsClean ? '#9CA3AF' : '#E20714',
-              border: `1px solid ${isTagsClean ? '#E5E7EB' : '#E20714'}`,
+              color: savingTags || isTagsClean ? '#9CA3AF' : '#E20714',
+              border: `1px solid ${savingTags || isTagsClean ? '#E5E7EB' : '#E20714'}`,
               borderRadius: 0,
               fontWeight: 700,
               textTransform: 'uppercase',
               letterSpacing: '0.06em',
               fontSize: '12.5px',
-              cursor: isTagsClean ? 'not-allowed' : 'pointer',
+              cursor: savingTags || isTagsClean ? 'not-allowed' : 'pointer',
               opacity: 1,
               transition: 'all 0.15s ease-in-out',
             }}
           >
-            {isNl ? 'Tags opslaan' : 'Save tags'}
+            {savingTags
+              ? isNl
+                ? 'Opslaan...'
+                : 'Saving...'
+              : isNl
+                ? 'Tags opslaan'
+                : 'Save tags'}
           </button>
         </div>
 
