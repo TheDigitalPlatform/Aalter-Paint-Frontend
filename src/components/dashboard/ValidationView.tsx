@@ -783,7 +783,7 @@ export const ValidationView: React.FC<ValidationViewProps> = ({
     return [];
   });
   const [currentNr, setCurrentNr] = useState(selectedOrderNr);
-  const [, setLoadingOrder] = useState<boolean>(false);
+  const [loadingOrder, setLoadingOrder] = useState<boolean>(false);
   const [liveOrder, setLiveOrder] = useState<OrderItem | null>(null);
   const [confirmingLineId, setConfirmingLineId] = useState<string | null>(null);
   const [highlightArticleLineId, setHighlightArticleLineId] = useState<string | null>(null);
@@ -2919,8 +2919,67 @@ loadDoc();
           )}
         </div>
 
-        {/* Mail customer & Call customer buttons */}
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end', width: '100%' }}>
+        {/* Order metadata strip + Mail/Call customer buttons on same row */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', width: '100%' }}>
+          {/* Order metadata strip */}
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              gap: '8px 22px',
+              fontSize: '14px',
+              color: '#4D4D4D',
+            }}
+          >
+            <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              Ref. <strong style={{ color: '#1A1A1A', fontWeight: 600 }}>{currentOrder.ref}</strong>
+              <ConfidenceBadge value={currentOrder.ocr ?? currentOrder.klantConf ?? 95} threshold={threshold} showLabel={false} />
+            </span>
+            <span>
+              {isNl ? 'Ontvangen' : 'Received'} {currentOrder.day} {currentOrder.time}
+            </span>
+            {waitInfo ? (
+              <span style={{ color: waitInfo.color, fontWeight: 500 }}>
+                {isNl ? `wacht ${waitInfo.text}` : `wait ${waitInfo.text}`}
+              </span>
+            ) : null}
+            <span>{mbFull}</span>
+            {(() => {
+              const st = String((currentOrder as any).st || (currentOrder as any).status || '').toLowerCase();
+              let stageKey: OutlookStageKey = 'awaiting_check';
+              let dotColor = '#E8590C';
+              if (st === 'goedgekeurd' || st === 'approved' || st === 'synchronized') {
+                stageKey = 'approved';
+                dotColor = '#1F9D55';
+              } else if (st === 'afgewezen' || st === 'rejected') {
+                stageKey = 'rejected';
+                dotColor = '#6B7280';
+              } else if (st === 'verwerking' || st === 'processing') {
+                stageKey = 'email_recognized';
+                dotColor = '#2F6FEB';
+              }
+              const tagText =
+                outlookTagMap[stageKey] ||
+                (currentOrder as any).outlook_status ||
+                (stageKey === 'approved'
+                  ? 'Approved'
+                  : stageKey === 'rejected'
+                    ? 'Rejected'
+                    : stageKey === 'email_recognized'
+                      ? 'Email recognized'
+                      : 'In review');
+              return (
+                <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <span style={{ width: '8px', height: '8px', background: dotColor, display: 'block' }} />
+                  Outlook: {tagText}
+                </span>
+              );
+            })()}
+          </div>
+
+          {/* Mail customer & Call customer buttons */}
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginLeft: 'auto' }}>
           <button
             onClick={handleOpenCompose}
             className="bd"
@@ -2978,6 +3037,7 @@ loadDoc();
             </svg>
             {isNl ? 'BEL KLANT' : 'CALL CUSTOMER'}
           </a>
+          </div>
         </div>
 
         {/* Inline compose mail form */}
@@ -3238,63 +3298,6 @@ loadDoc();
             </div>
           </div>
         )}
-
-        {/* Order metadata strip */}
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            gap: '8px 22px',
-            fontSize: '14px',
-            color: '#4D4D4D',
-          }}
-        >
-          <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            Ref. <strong style={{ color: '#1A1A1A', fontWeight: 600 }}>{currentOrder.ref}</strong>
-            <ConfidenceBadge value={currentOrder.ocr ?? currentOrder.klantConf ?? 95} threshold={threshold} showLabel={false} />
-          </span>
-          <span>
-            {isNl ? 'Ontvangen' : 'Received'} {currentOrder.day} {currentOrder.time}
-          </span>
-          {waitInfo ? (
-            <span style={{ color: waitInfo.color, fontWeight: 500 }}>
-              {isNl ? `wacht ${waitInfo.text}` : `wait ${waitInfo.text}`}
-            </span>
-          ) : null}
-          <span>{mbFull}</span>
-          {(() => {
-            const st = String((currentOrder as any).st || (currentOrder as any).status || '').toLowerCase();
-            let stageKey: OutlookStageKey = 'awaiting_check';
-            let dotColor = '#E8590C';
-            if (st === 'goedgekeurd' || st === 'approved' || st === 'synchronized') {
-              stageKey = 'approved';
-              dotColor = '#1F9D55';
-            } else if (st === 'afgewezen' || st === 'rejected') {
-              stageKey = 'rejected';
-              dotColor = '#6B7280';
-            } else if (st === 'verwerking' || st === 'processing') {
-              stageKey = 'email_recognized';
-              dotColor = '#2F6FEB';
-            }
-            const tagText =
-              outlookTagMap[stageKey] ||
-              (currentOrder as any).outlook_status ||
-              (stageKey === 'approved'
-                ? 'Approved'
-                : stageKey === 'rejected'
-                  ? 'Rejected'
-                  : stageKey === 'email_recognized'
-                    ? 'Email recognized'
-                    : 'In review');
-            return (
-              <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span style={{ width: '8px', height: '8px', background: dotColor, display: 'block' }} />
-                Outlook: {tagText}
-              </span>
-            );
-          })()}
-        </div>
       </div>
 
       {/* 2. Main Two-Column Comparison View */}
@@ -4113,7 +4116,9 @@ loadDoc();
           </div>
 
           {/* Lines list */}
-          {paginatedLines.map((l, i) => {
+          {!loadingOrder && (
+            <div className="a-in">
+              {paginatedLines.map((l, i) => {
             const isSelected = selLineId === l.id;
             const idx = (linesPage - 1) * linesPageSize + i + 1;
             const checks = getLineChecks(l);
@@ -4762,6 +4767,8 @@ loadDoc();
               </div>
             );
           })}
+            </div>
+          )}
 
           {/* Order Lines Pagination matching reference design */}
           <TablePagination

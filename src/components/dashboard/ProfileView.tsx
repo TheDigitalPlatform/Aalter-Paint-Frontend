@@ -604,55 +604,18 @@ export const ProfileView: React.FC = () => {
                   <span>{t('user_profile.email_label', 'ACCOUNT EMAIL')}</span>
                 </div>
 
-                {!isEditing ? (
-                  <div
-                    style={{
-                      marginTop: '10px',
-                      fontSize: '15.5px',
-                      fontWeight: 700,
-                      color: '#0F172A',
-                      wordBreak: 'break-all',
-                    }}
-                  >
-                    {profile.email || '—'}
-                  </div>
-                ) : (
-                  <div style={{ marginTop: '8px', position: 'relative' }}>
-                    <input
-                      type="email"
-                      value={profile.email || editEmail || ''}
-                      disabled
-                      readOnly
-                      tabIndex={-1}
-                      title={t('user_profile.email_disabled_hint', isNl ? 'E-mailadres kan niet worden gewijzigd' : 'Email address cannot be changed')}
-                      style={{
-                        width: '100%',
-                        padding: '9px 36px 9px 13px',
-                        borderRadius: '10px',
-                        border: '1px solid #CBD5E1',
-                        fontSize: '14.5px',
-                        fontWeight: 600,
-                        color: '#1A1A1A',
-                        boxSizing: 'border-box',
-                        outline: 'none',
-                        background: '#FFFFFF',
-                        cursor: 'default',
-                        fontFamily: 'inherit',
-                      }}
-                    />
-                    <Lock
-                      size={14}
-                      style={{
-                        position: 'absolute',
-                        right: '12px',
-                        top: '50%',
-                        transform: 'translateY(-50%)',
-                        color: '#94A3B8',
-                        pointerEvents: 'none',
-                      }}
-                    />
-                  </div>
-                )}
+                <div
+                  style={{
+                    marginTop: '8px',
+                    padding: '9px 0',
+                    fontSize: '15.5px',
+                    fontWeight: 700,
+                    color: '#0F172A',
+                    wordBreak: 'break-all',
+                  }}
+                >
+                  {profile.email || '—'}
+                </div>
               </div>
 
               {/* Card 3: SYSTEM ROLE (Read-only) */}
