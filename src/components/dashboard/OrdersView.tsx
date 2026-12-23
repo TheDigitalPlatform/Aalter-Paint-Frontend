@@ -5,6 +5,7 @@ import { TablePagination } from '../common/TablePagination';
 import { useLanguage } from '../../context/LanguageContext';
 import { type OrderItem } from '../../data/mockData';
 import { fetchOrders, fetchAvailableMailboxes, getCachedOrders, type OrderListItem, type OrderInsightsSummary } from '../../lib/ordersApi';
+import { getOutlookTags, getRecognitionRules, type OutlookStageKey } from '../../lib/settingsApi';
 
 export interface OrdersViewProps {
   language?: Language;
@@ -135,6 +136,35 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
   const { language: ctxLang } = useLanguage();
   const activeLang = language || ctxLang || 'NL';
   const isNl = activeLang === 'NL';
+
+  const [monitoredMailboxes, setMonitoredMailboxes] = useState<string[]>([]);
+  const [outlookTagMap, setOutlookTagMap] = useState<Partial<Record<OutlookStageKey, string>>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    getRecognitionRules()
+      .then((data) => {
+        if (cancelled) return;
+        const active = (data?.rules || [])
+          .filter((r) => r.is_monitored && r.mailbox)
+          .map((r) => r.mailbox);
+        setMonitoredMailboxes(active);
+      })
+      .catch(() => {});
+    getOutlookTags()
+      .then((data) => {
+        if (cancelled) return;
+        const map: Partial<Record<OutlookStageKey, string>> = {};
+        for (const t of data?.tags || []) {
+          map[t.stage_key] = t.tag_name;
+        }
+        setOutlookTagMap(map);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const [search, setSearch] = useState('');
   const [fStatus, setFStatus] = useState('alle');
@@ -368,7 +398,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
           stBg = '#ECECEC';
           stFg = '#4D4D4D';
           stBd = '#ECECEC';
-          tagLabel = isNl ? 'Mail herkend' : 'Mail recognized';
+          tagLabel = outlookTagMap.email_recognized || (isNl ? 'Mail herkend' : 'Mail recognized');
           tagColor = '#2F6FEB';
           break;
         case 'klaar':
@@ -376,7 +406,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
           stBg = '#E7EEFC';
           stFg = '#1D4FBF';
           stBd = '#E7EEFC';
-          tagLabel = isNl ? 'Wacht op controle' : 'Awaiting review';
+          tagLabel = outlookTagMap.awaiting_check || (isNl ? 'Wacht op controle' : 'Awaiting review');
           tagColor = '#E8590C';
           break;
         case 'aandacht':
@@ -384,7 +414,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
           stBg = '#FDEBDD';
           stFg = '#8A3405';
           stBd = '#FDEBDD';
-          tagLabel = isNl ? 'Wacht op controle' : 'Awaiting review';
+          tagLabel = outlookTagMap.awaiting_check || (isNl ? 'Wacht op controle' : 'Awaiting review');
           tagColor = '#E8590C';
           break;
         case 'goedgekeurd':
@@ -392,7 +422,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
           stBg = '#FFFFFF';
           stFg = '#11603B';
           stBd = '#9FD3B4';
-          tagLabel = isNl ? 'Goedgekeurd' : 'Approved';
+          tagLabel = outlookTagMap.approved || (isNl ? 'Goedgekeurd' : 'Approved');
           tagColor = '#1F9D55';
           break;
         case 'afgewezen':
@@ -400,7 +430,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
           stBg = '#EBEBEB';
           stFg = '#242424';
           stBd = '#EBEBEB';
-          tagLabel = isNl ? 'Afgewezen' : 'Rejected';
+          tagLabel = outlookTagMap.rejected || (isNl ? 'Afgewezen' : 'Rejected');
           tagColor = '#6B6B6B';
           break;
         case 'gesync':
@@ -408,7 +438,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
           stBg = '#E3F2E9';
           stFg = '#11603B';
           stBd = '#E3F2E9';
-          tagLabel = isNl ? 'Goedgekeurd' : 'Approved';
+          tagLabel = outlookTagMap.approved || (isNl ? 'Goedgekeurd' : 'Approved');
           tagColor = '#1F9D55';
           break;
         case 'syncfout':
@@ -416,7 +446,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
           stBg = '#FCE8E8';
           stFg = '#A61B1B';
           stBd = '#FCE8E8';
-          tagLabel = isNl ? 'Goedgekeurd' : 'Approved';
+          tagLabel = outlookTagMap.approved || (isNl ? 'Goedgekeurd' : 'Approved');
           tagColor = '#1F9D55';
           break;
         default:
@@ -470,7 +500,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
         stBg,
         stFg,
         stBd,
-        tagLabel: (o as any).apiOutlookStatus || tagLabel,
+        tagLabel: tagLabel || (o as any).apiOutlookStatus,
         tagColor,
         mbLabel,
         underTxt,
@@ -481,7 +511,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
         isLongOrder,
       };
     });
-  }, [sourceOrders, isNl]);
+  }, [sourceOrders, isNl, outlookTagMap]);
 
   // Filtered rows
   const filteredRows = useMemo(() => {
@@ -763,9 +793,19 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
             ? (isNl
                 ? 'Bestellingen die aandacht vereisen of klaar zijn voor controle. Klik een order om te valideren.'
                 : 'Orders that need attention or are ready for review. Click an order to validate.')
-            : (isNl
-                ? 'Alle bestelmails uit info@, bestel@ en de persoonlijke mailbox, automatisch gelezen en gekoppeld. Klik een order om te valideren.'
-                : 'All order emails from info@, bestel@ and the personal mailbox, automatically read and linked. Click an order to validate.')}
+            : (() => {
+                const mailboxText =
+                  monitoredMailboxes.length > 0
+                    ? monitoredMailboxes.length === 1
+                      ? monitoredMailboxes[0]
+                      : `${monitoredMailboxes.slice(0, -1).join(', ')} ${isNl ? 'en' : 'and'} ${monitoredMailboxes[monitoredMailboxes.length - 1]}`
+                    : isNl
+                      ? 'info@, bestel@ en de persoonlijke mailbox'
+                      : 'info@, bestel@ and the personal mailbox';
+                return isNl
+                  ? `Alle bestelmails uit ${mailboxText}, automatisch gelezen en gekoppeld. Klik een order om te valideren.`
+                  : `All order emails from ${mailboxText}, automatically read and linked. Click an order to validate.`;
+              })()}
         </p>
       </div>
 

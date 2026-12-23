@@ -383,31 +383,6 @@ export const ProfileView: React.FC = () => {
                   >
                     {profile.name || user?.name || (isNl ? 'Gebruiker' : 'User')}
                   </h2>
-
-                  {/* Role Badge dynamically styled to match Roles UI palette */}
-                  {(() => {
-                    const [badgeBg, badgeColor, badgeBorder] = getRoleBadgeStyle(roleName || roleDisplay);
-                    return (
-                      <div
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '5px',
-                          background: badgeBg,
-                          border: `1px solid ${badgeBorder || 'transparent'}`,
-                          borderRadius: '6px',
-                          padding: '3px 9px',
-                          color: badgeColor,
-                          fontSize: '11px',
-                          fontWeight: 700,
-                          alignSelf: 'flex-start',
-                        }}
-                      >
-                        <Shield size={12} strokeWidth={2.4} style={{ color: badgeColor }} />
-                        <span>{roleDisplay}</span>
-                      </div>
-                    );
-                  })()}
                 </div>
               </div>
 
@@ -657,11 +632,11 @@ export const ProfileView: React.FC = () => {
                         border: '1px solid #CBD5E1',
                         fontSize: '14.5px',
                         fontWeight: 600,
-                        color: '#64748B',
+                        color: '#1A1A1A',
                         boxSizing: 'border-box',
                         outline: 'none',
-                        background: '#F8FAFC',
-                        cursor: 'not-allowed',
+                        background: '#FFFFFF',
+                        cursor: 'default',
                         fontFamily: 'inherit',
                       }}
                     />

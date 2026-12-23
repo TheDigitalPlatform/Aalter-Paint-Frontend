@@ -4,6 +4,7 @@ import { ConfidenceBadge } from '../common/ConfidenceBadge';
 import { type Language } from '../common/LanguageToggle';
 import { TablePagination } from '../common/TablePagination';
 import { useLanguage } from '../../context/LanguageContext';
+import { getOutlookTags, type OutlookStageKey } from '../../lib/settingsApi';
 import {
   fetchOrders,
   getCachedOrders,
@@ -745,6 +746,24 @@ export const ValidationView: React.FC<ValidationViewProps> = ({
   const activeLang = language || ctxLang || 'NL';
   const isNl = activeLang === 'NL';
   const threshold = 70;
+
+  const [outlookTagMap, setOutlookTagMap] = useState<Partial<Record<OutlookStageKey, string>>>({});
+  useEffect(() => {
+    let cancelled = false;
+    getOutlookTags()
+      .then((data) => {
+        if (cancelled) return;
+        const map: Partial<Record<OutlookStageKey, string>> = {};
+        for (const t of data?.tags || []) {
+          map[t.stage_key] = t.tag_name;
+        }
+        setOutlookTagMap(map);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Live validation queue total count (mirrors the sidebar badge)
   const [liveQueueTotal, setLiveQueueTotal] = useState<number | null>(() => {
@@ -1675,7 +1694,7 @@ loadDoc();
   const rawMb = (currentOrder as any)?.rawMailbox || (currentOrder as any)?.mailbox || '';
   const mbFull = rawMb.includes('@')
     ? rawMb
-    : currentOrder?.mb === 'ordering'
+    : (currentOrder?.mb as string) === 'ordering'
     ? 'ordering@aalterpaint.be'
     : currentOrder?.mb === 'bestel'
     ? 'bestel@aalterpaint.be'
@@ -2901,7 +2920,7 @@ loadDoc();
         </div>
 
         {/* Mail customer & Call customer buttons */}
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end', width: '100%' }}>
           <button
             onClick={handleOpenCompose}
             className="bd"
@@ -3244,10 +3263,37 @@ loadDoc();
             </span>
           ) : null}
           <span>{mbFull}</span>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ width: '8px', height: '8px', background: '#E8590C', display: 'block' }} />
-            Outlook: {(currentOrder as any).outlook_status || (isNl ? 'In review' : 'In review')}
-          </span>
+          {(() => {
+            const st = String((currentOrder as any).st || (currentOrder as any).status || '').toLowerCase();
+            let stageKey: OutlookStageKey = 'awaiting_check';
+            let dotColor = '#E8590C';
+            if (st === 'goedgekeurd' || st === 'approved' || st === 'synchronized') {
+              stageKey = 'approved';
+              dotColor = '#1F9D55';
+            } else if (st === 'afgewezen' || st === 'rejected') {
+              stageKey = 'rejected';
+              dotColor = '#6B7280';
+            } else if (st === 'verwerking' || st === 'processing') {
+              stageKey = 'email_recognized';
+              dotColor = '#2F6FEB';
+            }
+            const tagText =
+              outlookTagMap[stageKey] ||
+              (currentOrder as any).outlook_status ||
+              (stageKey === 'approved'
+                ? 'Approved'
+                : stageKey === 'rejected'
+                  ? 'Rejected'
+                  : stageKey === 'email_recognized'
+                    ? 'Email recognized'
+                    : 'In review');
+            return (
+              <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <span style={{ width: '8px', height: '8px', background: dotColor, display: 'block' }} />
+                Outlook: {tagText}
+              </span>
+            );
+          })()}
         </div>
       </div>
 

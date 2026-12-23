@@ -128,24 +128,6 @@ export const ForgotPasswordPage: React.FC = () => {
                     )}
               </p>
             </div>
-
-            <Link
-              to="/login"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                fontSize: 14,
-                color: 'var(--color-navy)',
-                fontWeight: 600,
-                textDecoration: 'none',
-                whiteSpace: 'nowrap',
-                paddingTop: 4,
-              }}
-            >
-              <ArrowLeft size={16} />
-              {t('auth.backToLogin', isNl ? 'Terug naar inloggen' : 'Back to login')}
-            </Link>
           </div>
 
           {!submitted ? (
@@ -233,12 +215,6 @@ export const ForgotPasswordPage: React.FC = () => {
                   </p>
                 </div>
               </div>
-
-              <Link to="/reset-password" style={{ textDecoration: 'none' }}>
-                <Button variant="solid" fullWidth size="lg">
-                  {t('auth.openResetLink', isNl ? 'Doorgaan naar wachtwoord herstellen' : 'Proceed to reset password')}
-                </Button>
-              </Link>
 
               <Link to="/login" style={{ textDecoration: 'none' }}>
                 <Button

@@ -513,9 +513,9 @@ export const HomePage: React.FC<HomePageProps> = ({ initialModule = 'overview' }
           justifyContent: sidebarCollapsed ? 'center' : 'flex-start',
           gap: sidebarCollapsed ? '0' : '9px',
           width: '100%',
-          minHeight: '35px',
-          height: '35px',
-          padding: sidebarCollapsed ? '0' : '0 8px',
+          minHeight: '38px',
+          height: 'auto',
+          padding: sidebarCollapsed ? '8px 0' : '8px 10px',
           border: 0,
           borderRadius: '6px',
           borderLeft: isActive ? '3px solid #E20714' : '3px solid transparent',
@@ -524,7 +524,7 @@ export const HomePage: React.FC<HomePageProps> = ({ initialModule = 'overview' }
           color: isActive ? '#E20714' : '#242424',
           textAlign: sidebarCollapsed ? 'center' : 'left',
           fontSize: '13.5px',
-          fontWeight: isActive ? 600 : 500,
+          fontWeight: isActive ? 700 : 600,
           cursor: 'pointer',
           position: 'relative',
           transition: 'background 0.15s ease, color 0.15s ease, border-left-color 0.15s ease',
@@ -795,6 +795,8 @@ export const HomePage: React.FC<HomePageProps> = ({ initialModule = 'overview' }
         fontFamily: "'Archivo', system-ui, -apple-system, sans-serif",
         fontSize: '15px',
         lineHeight: 1.5,
+        borderTop: '4px solid #E20714',
+        boxSizing: 'border-box',
       }}
     >
       {/* Main layout container (Sidebar + Content) */}
@@ -813,7 +815,7 @@ export const HomePage: React.FC<HomePageProps> = ({ initialModule = 'overview' }
             height: '100vh',
             position: 'sticky',
             top: 0,
-            padding: sidebarCollapsed ? '10px 4px 12px 4px' : '10px 8px 12px 8px',
+            padding: sidebarCollapsed ? '12px 6px 14px 6px' : '14px 16px 14px 16px',
             boxSizing: 'border-box',
             transition: 'width 0.25s cubic-bezier(0.4, 0, 0.2, 1), flex-basis 0.25s cubic-bezier(0.4, 0, 0.2, 1), padding 0.25s ease',
             overflowX: 'hidden',
@@ -824,17 +826,17 @@ export const HomePage: React.FC<HomePageProps> = ({ initialModule = 'overview' }
           }}
         >
           {/* Top section: Logo + Nav Modules */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', width: '100%' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: '100%' }}>
             {/* Logo and App Title - Centered properly in both expanded and collapsed states */}
             <div
               style={{
-                padding: sidebarCollapsed ? '2px 0 8px 0' : '2px 4px 8px 4px',
+                padding: sidebarCollapsed ? '2px 0 8px 0' : '8px 8px 16px',
                 display: 'flex',
                 flexDirection: 'column',
-                alignItems: 'center',
-                textAlign: 'center',
-                gap: sidebarCollapsed ? '0px' : '4px',
-                borderBottom: '1px solid #E2E8F0',
+                alignItems: sidebarCollapsed ? 'center' : 'flex-start',
+                textAlign: sidebarCollapsed ? 'center' : 'left',
+                gap: sidebarCollapsed ? '0px' : '10px',
+                borderBottom: '1px solid #DADADA',
                 transition: 'all 0.22s ease',
                 width: '100%',
                 boxSizing: 'border-box',
@@ -851,7 +853,7 @@ export const HomePage: React.FC<HomePageProps> = ({ initialModule = 'overview' }
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
-                  justifyContent: 'center',
+                  justifyContent: sidebarCollapsed ? 'center' : 'flex-start',
                   width: '100%',
                 }}
               >
@@ -859,10 +861,10 @@ export const HomePage: React.FC<HomePageProps> = ({ initialModule = 'overview' }
                   src="/logo.png"
                   alt="Aalterpaint"
                   style={{
-                    width: sidebarCollapsed ? '34px' : '72px',
-                    height: sidebarCollapsed ? '34px' : '52px',
+                    width: sidebarCollapsed ? '34px' : '92px',
+                    height: sidebarCollapsed ? '34px' : '71px',
                     display: 'block',
-                    margin: '0 auto',
+                    margin: sidebarCollapsed ? '0 auto' : 0,
                     objectFit: 'contain',
                     transition: 'width 0.22s ease, height 0.22s ease',
                   }}
@@ -873,8 +875,8 @@ export const HomePage: React.FC<HomePageProps> = ({ initialModule = 'overview' }
                   style={{
                     display: 'flex',
                     flexDirection: 'column',
-                    alignItems: 'center',
-                    textAlign: 'center',
+                    alignItems: 'flex-start',
+                    textAlign: 'left',
                     gap: '1px',
                     paddingBottom: '2px',
                     whiteSpace: 'nowrap',
@@ -886,18 +888,18 @@ export const HomePage: React.FC<HomePageProps> = ({ initialModule = 'overview' }
                     style={{
                       fontFamily: "'Archivo', system-ui, sans-serif",
                       fontWeight: 700,
-                      fontSize: '14.5px',
-                      lineHeight: 1.2,
+                      fontSize: '16px',
+                      lineHeight: 1.15,
                       color: '#242424',
-                      textAlign: 'center',
+                      textAlign: 'left',
                     }}
                   >
                     {language === 'NL' ? 'Orderverwerking' : 'Order processing'}
                   </span>
                   <span
                     style={{
-                      fontSize: '11.5px',
-                      color: '#666666',
+                      fontSize: '12px',
+                      color: '#4D4D4D',
                       textAlign: 'center',
                     }}
                   >
@@ -918,7 +920,7 @@ export const HomePage: React.FC<HomePageProps> = ({ initialModule = 'overview' }
                     textTransform: 'uppercase',
                     letterSpacing: '0.05em',
                     color: '#64748B',
-                    padding: '4px 8px 3px 8px',
+                    padding: '8px 8px 6px 8px',
                     whiteSpace: 'nowrap',
                     animation: 'apFade 0.2s ease',
                   }}
@@ -950,7 +952,7 @@ export const HomePage: React.FC<HomePageProps> = ({ initialModule = 'overview' }
                         textTransform: 'uppercase',
                         letterSpacing: '0.05em',
                         color: '#64748B',
-                        padding: '10px 8px 3px 8px',
+                        padding: '16px 8px 6px 8px',
                         whiteSpace: 'nowrap',
                         animation: 'apFade 0.2s ease',
                       }}
@@ -1620,7 +1622,6 @@ export const HomePage: React.FC<HomePageProps> = ({ initialModule = 'overview' }
               userName={userName}
               onOpenOrder={(nr) => handleNav('validation', nr)}
               onNavigateToOrders={() => handleNav('orders')}
-              onOpenOrder={(nr) => handleNav('validation', nr)}
             />
           ) : activeModule === 'notifications' ? (
             <NotificationsView

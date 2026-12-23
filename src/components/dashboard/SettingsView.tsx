@@ -25,15 +25,6 @@ interface SettingsViewProps {
   userName?: string;
 }
 
-interface NotificationPreference {
-  k: string;
-  labelNl: string;
-  labelEn: string;
-  app: boolean;
-  mail: boolean;
-  push: boolean;
-}
-
 interface OutlookTag {
   k: 'ontvangen' | 'review' | 'ok' | 'nok';
   whenNl: string;
@@ -43,49 +34,6 @@ interface OutlookTag {
   colorNameEn: string;
   label: string;
 }
-
-const INITIAL_NOTIFICATIONS: NotificationPreference[] = [
-  {
-    k: 'klaar',
-    labelNl: 'Nieuwe order klaar voor controle',
-    labelEn: 'New order ready for check',
-    app: true,
-    mail: false,
-    push: false,
-  },
-  {
-    k: 'aandacht',
-    labelNl: 'Order vraagt extra aandacht',
-    labelEn: 'Order requires extra attention',
-    app: true,
-    mail: true,
-    push: false,
-  },
-  {
-    k: 'wacht',
-    labelNl: 'Order wacht langer dan 4 uur op validatie',
-    labelEn: 'Order waiting longer than 4 hours for validation',
-    app: true,
-    mail: true,
-    push: true,
-  },
-  {
-    k: 'sync',
-    labelNl: 'BC-synchronisatie mislukt',
-    labelEn: 'BC synchronization failed',
-    app: true,
-    mail: true,
-    push: true,
-  },
-  {
-    k: 'config',
-    labelNl: 'Wijziging aan drempel, herkenningsregels of rollen',
-    labelEn: 'Change to threshold, recognition rules or roles',
-    app: true,
-    mail: false,
-    push: false,
-  },
-];
 
 const INITIAL_TAGS: OutlookTag[] = [
   {
@@ -279,6 +227,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     nok: 'rejected',
   };
 
+  const EN_DEFAULTS: Record<OutlookTag['k'], string> = {
+    ontvangen: 'Received',
+    review: 'In review',
+    ok: 'Approved',
+    nok: 'Rejected',
+  };
+  const NL_DEFAULTS: Record<OutlookTag['k'], string> = {
+    ontvangen: 'Ontvangen',
+    review: 'In review',
+    ok: 'Goedgekeurd',
+    nok: 'Afgewezen',
+  };
+
+  const localizeDefaultTagName = (key: OutlookTag['k'], rawName: string): string => {
+    const trimmed = rawName.trim();
+    const isDefault =
+      trimmed.toLowerCase() === NL_DEFAULTS[key].toLowerCase() ||
+      trimmed.toLowerCase() === EN_DEFAULTS[key].toLowerCase();
+    if (!isDefault) return rawName;
+    return isNl ? NL_DEFAULTS[key] : EN_DEFAULTS[key];
+  };
+
   const mergeApiTags = (apiTags: OutlookTagSettingItem[]): OutlookTag[] => {
     const byLocalKey = new Map<OutlookTag['k'], OutlookTagSettingItem>();
     for (const item of apiTags) {
@@ -287,9 +257,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
     return INITIAL_TAGS.map((base) => {
       const match = byLocalKey.get(base.k);
-      return match ? { ...base, label: match.tag_name } : base;
+      const rawName = match ? match.tag_name : base.label;
+      return { ...base, label: localizeDefaultTagName(base.k, rawName) };
     });
   };
+
+  useEffect(() => {
+    if (!isTagsDirtyRef.current) {
+      setTags((prev) =>
+        prev.map((t) => ({ ...t, label: localizeDefaultTagName(t.k, t.label) }))
+      );
+      setSavedTags((prev) =>
+        prev.map((t) => ({ ...t, label: localizeDefaultTagName(t.k, t.label) }))
+      );
+    }
+  }, [isNl]);
 
   useEffect(() => {
     isTagsDirtyRef.current = JSON.stringify(tags) !== JSON.stringify(savedTags);

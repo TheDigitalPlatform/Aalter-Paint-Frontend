@@ -250,11 +250,6 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
               : 'Everything the system notices and measures, calmly in one place. Click an insight to immediately go to the relevant orders.'}
           </p>
         </div>
-        <span style={{ fontSize: '12px', color: '#6B6B6B' }}>
-          {isNl
-            ? 'Vandaag: voorbeelddata · Kwaliteit: POC-nulmeting'
-            : 'Today: example data · Quality: POC baseline'}
-        </span>
       </div>
 
       {/* 1. Needs Attention Now (Vraagt nu aandacht) */}
@@ -380,7 +375,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(min(440px, 100%), 1fr))',
           gap: '20px',
-          alignItems: 'start',
+          alignItems: 'stretch',
         }}
       >
         {/* Card A: AI Performance */}
