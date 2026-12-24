@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Mail, ArrowLeft } from 'lucide-react';
+import { Mail } from 'lucide-react';
 import { Button, TextInput, Logo } from '../../components/common';
 import { emailRegex } from '../../components/validation/constant';
 import { useTranslation } from '../../context/LanguageContext';

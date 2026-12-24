@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { User, Mail, Shield, ShieldCheck, Pencil, X, Save, Loader2, AlertCircle, RefreshCw, Lock } from 'lucide-react';
+import { User, Mail, Shield, ShieldCheck, Pencil, X, Save, Loader2, AlertCircle, RefreshCw } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useTranslation } from '../../context/LanguageContext';
 import {
