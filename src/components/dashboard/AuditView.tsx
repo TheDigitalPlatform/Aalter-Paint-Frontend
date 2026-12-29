@@ -1,116 +1,106 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from '../../context/LanguageContext';
 import type { Language } from '../../locales/loadLocale';
+import {
+  getAuditTrail,
+  type AuditCategory,
+  type AuditCategoryCounts,
+  type AuditEventItem,
+} from '../../lib/auditTrailApi';
 
 interface AuditViewProps {
   language?: Language;
 }
 
-export interface AuditEvent {
-  ts: string;
-  type: 'order' | 'ai' | 'bc' | 'instellingen' | 'rollen';
-  text: string;
-  actor: string;
-  kind: 'user' | 'systeem' | 'ai';
-  order?: string;
-}
+type UiCategoryKey = 'all' | AuditCategory;
 
-const AUDIT_EVENTS: AuditEvent[] = [
-  { ts: '01/10/2026 11:20:04', type: 'instellingen', text: 'Confidence-drempel aangepast van 65% naar 70%', actor: 'Bart Van Damme', kind: 'user' },
-  { ts: '07/10/2026 09:05:12', type: 'order', text: 'Bestelmail ontvangen in bestel@aalterpaint.be, order AP-26-04809 aangemaakt', actor: 'Systeem', kind: 'systeem', order: 'AP-26-04809' },
-  { ts: '07/10/2026 09:05:39', type: 'ai', text: 'AI-resultaat AP-26-04809: 2 regels, gemiddelde confidence 99%', actor: 'AI', kind: 'ai', order: 'AP-26-04809' },
-  { ts: '07/10/2026 09:22:10', type: 'order', text: 'Order AP-26-04809 goedgekeurd', actor: 'Katrien Vermeulen', kind: 'user', order: 'AP-26-04809' },
-  { ts: '07/10/2026 09:22:16', type: 'bc', text: 'Verkooporder VO-26-018715 aangemaakt in Business Central', actor: 'Systeem', kind: 'systeem', order: 'AP-26-04809' },
-  { ts: '07/10/2026 11:30:02', type: 'order', text: 'Bestelmail ontvangen in bestel@aalterpaint.be, order AP-26-04810 aangemaakt', actor: 'Systeem', kind: 'systeem', order: 'AP-26-04810' },
-  { ts: '07/10/2026 11:30:31', type: 'ai', text: 'AI-resultaat AP-26-04810: 1 regel, confidence 98%', actor: 'AI', kind: 'ai', order: 'AP-26-04810' },
-  { ts: '07/10/2026 11:58:40', type: 'order', text: 'Order AP-26-04810 goedgekeurd', actor: 'Pieter De Smet', kind: 'user', order: 'AP-26-04810' },
-  { ts: '07/10/2026 11:58:47', type: 'bc', text: 'Verkooporder VO-26-018721 aangemaakt in Business Central', actor: 'Systeem', kind: 'systeem', order: 'AP-26-04810' },
-  { ts: '07/10/2026 15:12:08', type: 'order', text: 'Bestelmail ontvangen in persoonlijke mailbox van Pieter De Smet, order AP-26-04811 aangemaakt', actor: 'Systeem', kind: 'systeem', order: 'AP-26-04811' },
-  { ts: '07/10/2026 15:12:44', type: 'ai', text: 'AI-resultaat AP-26-04811: handgeschreven bon, OCR-kwaliteit 71%, 2 regels', actor: 'AI', kind: 'ai', order: 'AP-26-04811' },
-  { ts: '07/10/2026 15:40:12', type: 'order', text: 'Order AP-26-04811 goedgekeurd', actor: 'Katrien Vermeulen', kind: 'user', order: 'AP-26-04811' },
-  { ts: '07/10/2026 15:40:19', type: 'bc', text: 'BC-sync mislukt: artikel PZN00220-20KG is geblokkeerd', actor: 'Systeem', kind: 'systeem', order: 'AP-26-04811' },
-  { ts: '07/10/2026 16:48:02', type: 'order', text: 'Bestelmail ontvangen in bestel@aalterpaint.be, order AP-26-04812 aangemaakt', actor: 'Systeem', kind: 'systeem', order: 'AP-26-04812' },
-  { ts: '07/10/2026 16:48:30', type: 'ai', text: 'AI-resultaat AP-26-04812: 2 regels, gemiddelde confidence 94%. Klantherkenning 72%: nieuw btw-nummer', actor: 'AI', kind: 'ai', order: 'AP-26-04812' },
-  { ts: '07/10/2026 17:05:44', type: 'order', text: 'Order AP-26-04812 goedgekeurd', actor: 'Pieter De Smet', kind: 'user', order: 'AP-26-04812' },
-  { ts: '07/10/2026 17:05:51', type: 'bc', text: 'BC-sync mislukt: klant niet gevonden (btw-nummer BE 0712.345.678)', actor: 'Systeem', kind: 'systeem', order: 'AP-26-04812' },
-  { ts: '07/10/2026 17:30:10', type: 'instellingen', text: 'Herkenningsregel info@aalterpaint.be aangepast: mails met trefwoord "offerte" uitgesloten', actor: 'Jens Goossens', kind: 'user' },
-  { ts: '08/10/2026 07:58:31', type: 'bc', text: 'Opnieuw versturen AP-26-04812 mislukt: klant niet gevonden', actor: 'Systeem', kind: 'systeem', order: 'AP-26-04812' },
-  { ts: '08/10/2026 08:15:07', type: 'order', text: 'Bestelmail ontvangen in info@aalterpaint.be, order AP-26-04813 aangemaakt', actor: 'Systeem', kind: 'systeem', order: 'AP-26-04813' },
-  { ts: '08/10/2026 08:15:40', type: 'ai', text: 'AI-resultaat AP-26-04813: mogelijke dubbele bestelling van AP-26-04808 gedetecteerd', actor: 'AI', kind: 'ai', order: 'AP-26-04813' },
-  { ts: '08/10/2026 08:40:03', type: 'order', text: 'Bestelmail ontvangen in info@aalterpaint.be, order AP-26-04814 aangemaakt', actor: 'Systeem', kind: 'systeem', order: 'AP-26-04814' },
-  { ts: '08/10/2026 08:40:27', type: 'ai', text: 'AI-resultaat AP-26-04814: 2 regels, gemiddelde confidence 95%', actor: 'AI', kind: 'ai', order: 'AP-26-04814' },
-  { ts: '08/10/2026 08:52:03', type: 'order', text: 'Order AP-26-04813 afgewezen: dubbele bestelling', actor: 'Katrien Vermeulen', kind: 'user', order: 'AP-26-04813' },
-  { ts: '08/10/2026 08:52:04', type: 'order', text: 'Outlook-tag op bronmail gewijzigd naar "Afgewezen"', actor: 'Systeem', kind: 'systeem', order: 'AP-26-04813' },
-  { ts: '08/10/2026 09:02:11', type: 'order', text: 'Bestelmail ontvangen in bestel@aalterpaint.be, order AP-26-04815 aangemaakt', actor: 'Systeem', kind: 'systeem', order: 'AP-26-04815' },
-  { ts: '08/10/2026 09:02:33', type: 'ai', text: 'AI-resultaat AP-26-04815: 3 regels, 1 onder de drempel', actor: 'AI', kind: 'ai', order: 'AP-26-04815' },
-  { ts: '08/10/2026 09:15:20', type: 'order', text: 'Order AP-26-04814 goedgekeurd', actor: 'Pieter De Smet', kind: 'user', order: 'AP-26-04814' },
-  { ts: '08/10/2026 09:15:26', type: 'bc', text: 'Verkooporder VO-26-018737 aangemaakt in Business Central', actor: 'Systeem', kind: 'systeem', order: 'AP-26-04814' },
-  { ts: '08/10/2026 09:20:05', type: 'order', text: 'Bestelmail ontvangen in info@aalterpaint.be, order AP-26-04816 aangemaakt', actor: 'Systeem', kind: 'systeem', order: 'AP-26-04816' },
-  { ts: '08/10/2026 09:20:41', type: 'ai', text: 'AI-resultaat AP-26-04816: 3 regels, 1 onder de drempel, 1 regel 100% via learning loop', actor: 'AI', kind: 'ai', order: 'AP-26-04816' },
-  { ts: '08/10/2026 09:38:10', type: 'order', text: 'Reviewercorrectie AP-26-04815 regel 2: CLA05675-2.5L vervangen door CLA05676-2.5L, confidence 54% naar 100%', actor: 'Katrien Vermeulen', kind: 'user', order: 'AP-26-04815' },
-  { ts: '08/10/2026 09:41:02', type: 'order', text: 'Order AP-26-04815 goedgekeurd', actor: 'Katrien Vermeulen', kind: 'user', order: 'AP-26-04815' },
-  { ts: '08/10/2026 09:41:09', type: 'bc', text: 'Verkooporder VO-26-018738 aangemaakt in Business Central', actor: 'Systeem', kind: 'systeem', order: 'AP-26-04815' },
-  { ts: '08/10/2026 10:05:00', type: 'rollen', text: 'Rol van Pieter De Smet gewijzigd van Verkoop naar Beoordelaar', actor: 'Bart Van Damme', kind: 'user' },
-  { ts: '08/10/2026 10:52:14', type: 'order', text: 'Bestelmail ontvangen in bestel@aalterpaint.be, order AP-26-04817 aangemaakt', actor: 'Systeem', kind: 'systeem', order: 'AP-26-04817' },
-  { ts: '08/10/2026 10:52:40', type: 'ai', text: 'AI-resultaat AP-26-04817: 3 regels, gemiddelde confidence 97%', actor: 'AI', kind: 'ai', order: 'AP-26-04817' },
-  { ts: '08/10/2026 11:38:22', type: 'order', text: 'Bestelmail ontvangen in persoonlijke mailbox van Pieter De Smet, order AP-26-04818 aangemaakt', actor: 'Systeem', kind: 'systeem', order: 'AP-26-04818' },
-  { ts: '08/10/2026 11:39:05', type: 'ai', text: 'AI-resultaat AP-26-04818: handgeschreven bon, OCR-kwaliteit 64%, 1 hoeveelheid ontbreekt, 1 RAL-code ontbreekt', actor: 'AI', kind: 'ai', order: 'AP-26-04818' },
-  { ts: '08/10/2026 14:05:09', type: 'order', text: 'Bestelmail ontvangen in info@aalterpaint.be, order AP-26-04819 aangemaakt', actor: 'Systeem', kind: 'systeem', order: 'AP-26-04819' },
-  { ts: '08/10/2026 14:05:47', type: 'ai', text: 'AI-resultaat AP-26-04819: 4 regels, 2 onder de drempel, controle basis mislukt op regel 1', actor: 'AI', kind: 'ai', order: 'AP-26-04819' },
-  { ts: '08/10/2026 15:47:03', type: 'order', text: 'Bestelmail ontvangen in bestel@aalterpaint.be, order AP-26-04820 aangemaakt', actor: 'Systeem', kind: 'systeem', order: 'AP-26-04820' },
-  { ts: '08/10/2026 15:47:29', type: 'ai', text: 'AI-resultaat AP-26-04820: 4 regels, gemiddelde confidence 95%', actor: 'AI', kind: 'ai', order: 'AP-26-04820' },
-  { ts: '08/10/2026 16:22:18', type: 'order', text: 'Bestelmail ontvangen in bestel@aalterpaint.be, order AP-26-04821 aangemaakt, OCR loopt', actor: 'Systeem', kind: 'systeem', order: 'AP-26-04821' },
-];
-
-const TYPE_CONFIG = [
-  { k: 'alle', lNl: 'Alle', lEn: 'All' },
+const TYPE_CONFIG: { k: UiCategoryKey; lNl: string; lEn: string }[] = [
+  { k: 'all', lNl: 'Alle', lEn: 'All' },
   { k: 'order', lNl: 'Order', lEn: 'Order' },
   { k: 'ai', lNl: 'AI', lEn: 'AI' },
-  { k: 'bc', lNl: 'BC-sync', lEn: 'BC sync' },
-  { k: 'instellingen', lNl: 'Instellingen', lEn: 'Settings' },
-  { k: 'rollen', lNl: 'Rollen en toegang', lEn: 'Roles and access' },
+  { k: 'bc_sync', lNl: 'BC-sync', lEn: 'BC sync' },
+  { k: 'settings', lNl: 'Instellingen', lEn: 'Settings' },
+  { k: 'roles_and_access', lNl: 'Rollen en toegang', lEn: 'Roles and access' },
 ];
 
 const TYPE_LABELS: Record<string, { nl: string; en: string }> = {
   order: { nl: 'Order', en: 'Order' },
   ai: { nl: 'AI', en: 'AI' },
-  bc: { nl: 'BC-sync', en: 'BC sync' },
-  instellingen: { nl: 'Instellingen', en: 'Settings' },
-  rollen: { nl: 'Rollen en toegang', en: 'Roles and access' },
+  bc_sync: { nl: 'BC-sync', en: 'BC sync' },
+  settings: { nl: 'Instellingen', en: 'Settings' },
+  roles_and_access: { nl: 'Rollen en toegang', en: 'Roles and access' },
 };
+
+const EMPTY_COUNTS: AuditCategoryCounts = {
+  all: 0,
+  order: 0,
+  ai: 0,
+  bc_sync: 0,
+  settings: 0,
+  roles_and_access: 0,
+};
+
+const PAGE_SIZE = 50;
+
+function formatTimestamp(isoString: string): string {
+  const d = new Date(isoString);
+  if (Number.isNaN(d.getTime())) return isoString;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
 
 export const AuditView: React.FC<AuditViewProps> = ({ language: propLang }) => {
   const { language: ctxLang } = useTranslation();
   const lang = propLang || ctxLang || 'NL';
   const isNl = lang === 'NL';
 
-  const [activeType, setActiveType] = useState<string>('alle');
+  const [activeType, setActiveType] = useState<UiCategoryKey>('all');
   const [orderFilter, setOrderFilter] = useState<string>('');
+  const [debouncedOrderFilter, setDebouncedOrderFilter] = useState<string>('');
 
-  // Compute counts for each filter type
-  const typeCounts = useMemo(() => {
-    const counts: Record<string, number> = { alle: AUDIT_EVENTS.length };
-    for (const item of AUDIT_EVENTS) {
-      counts[item.type] = (counts[item.type] || 0) + 1;
-    }
-    return counts;
-  }, []);
+  const [events, setEvents] = useState<AuditEventItem[]>([]);
+  const [counts, setCounts] = useState<AuditCategoryCounts>(EMPTY_COUNTS);
+  const [total, setTotal] = useState<number>(0);
+  const [offset, setOffset] = useState<number>(0);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
 
-  // Filtered rows (newest first, matching template.html)
-  const filteredEvents = useMemo(() => {
-    return AUDIT_EVENTS.slice()
-      .reverse()
-      .filter((e) => {
-        if (activeType !== 'alle' && e.type !== activeType) return false;
-        if (orderFilter.trim()) {
-          const query = orderFilter.trim().toUpperCase();
-          const matchesOrder = e.order && e.order.toUpperCase().includes(query);
-          const matchesText = e.text.toUpperCase().includes(query);
-          if (!matchesOrder && !matchesText) return false;
-        }
-        return true;
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedOrderFilter(orderFilter);
+      setOffset(0);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [orderFilter]);
+
+  const fetchAuditEvents = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await getAuditTrail({
+        category: activeType === 'all' ? undefined : activeType,
+        order_number: debouncedOrderFilter || undefined,
+        limit: PAGE_SIZE,
+        offset,
       });
-  }, [activeType, orderFilter]);
+      setEvents(data.items);
+      setCounts(data.counts);
+      setTotal(data.total);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load audit trail');
+    } finally {
+      setLoading(false);
+    }
+  }, [activeType, debouncedOrderFilter, offset]);
+
+  useEffect(() => {
+    fetchAuditEvents();
+  }, [fetchAuditEvents]);
+
+  const handleCategoryChange = (cat: UiCategoryKey) => {
+    setActiveType(cat);
+    setOffset(0);
+  };
 
   return (
     <div className="a-in" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
@@ -148,17 +138,17 @@ export const AuditView: React.FC<AuditViewProps> = ({ language: propLang }) => {
           borderRadius: 0,
         }}
       >
-        {/* Type Filter Buttons matching Image 1 and template.html */}
+        {/* Type Filter Buttons */}
         <div role="group" aria-label="Type" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
           {TYPE_CONFIG.map((t) => {
-            const count = typeCounts[t.k] || 0;
+            const count = counts[t.k] ?? 0;
             const isOn = activeType === t.k;
             const label = isNl ? t.lNl : t.lEn;
 
             return (
               <button
                 key={t.k}
-                onClick={() => setActiveType(t.k)}
+                onClick={() => handleCategoryChange(t.k)}
                 aria-pressed={isOn}
                 style={{
                   minHeight: '40px',
@@ -227,10 +217,44 @@ export const AuditView: React.FC<AuditViewProps> = ({ language: propLang }) => {
           }}
         >
           {isNl
-            ? `${filteredEvents.length} van ${AUDIT_EVENTS.length} gebeurtenissen`
-            : `${filteredEvents.length} of ${AUDIT_EVENTS.length} events`}
+            ? `${total} van ${counts.all} gebeurtenissen`
+            : `${total} of ${counts.all} events`}
         </span>
       </div>
+
+      {/* Error Banner */}
+      {error && (
+        <div
+          role="alert"
+          style={{
+            padding: '12px 16px',
+            background: '#FEF2F2',
+            border: '1px solid #FCA5A5',
+            color: '#991B1B',
+            fontSize: '14px',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '12px',
+          }}
+        >
+          <span>{error}</span>
+          <button
+            onClick={fetchAuditEvents}
+            style={{
+              padding: '4px 10px',
+              border: '1px solid #991B1B',
+              background: '#FFFFFF',
+              color: '#991B1B',
+              fontSize: '13px',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            {isNl ? 'Opnieuw proberen' : 'Retry'}
+          </button>
+        </div>
+      )}
 
       {/* Events Feed Container */}
       <div
@@ -242,110 +266,169 @@ export const AuditView: React.FC<AuditViewProps> = ({ language: propLang }) => {
           borderRadius: 0,
         }}
       >
-        {filteredEvents.map((e, idx) => {
-          const typeLabel = TYPE_LABELS[e.type]
-            ? isNl
-              ? TYPE_LABELS[e.type].nl
-              : TYPE_LABELS[e.type].en
-            : e.type;
+        {loading && (
+          <div style={{ padding: '32px 16px', textAlign: 'center', color: '#4D4D4D', fontSize: '14px' }}>
+            {isNl ? 'Audittrail laden...' : 'Loading audit trail...'}
+          </div>
+        )}
 
-          const isAi = e.kind === 'ai' || e.actor === 'AI';
-          const isSys = e.kind === 'systeem' || e.actor === 'Systeem';
-          const actorBg = isAi ? '#FFF3B8' : isSys ? '#F2F2F2' : '#E7EEFC';
-          const actorFg = isAi ? '#5C4A00' : isSys ? '#4D4D4D' : '#1D4FBF';
+        {!loading &&
+          events.map((e) => {
+            const typeLabel = TYPE_LABELS[e.category]
+              ? isNl
+                ? TYPE_LABELS[e.category].nl
+                : TYPE_LABELS[e.category].en
+              : e.category;
 
-          return (
-            <div
-              key={`${e.ts}-${idx}`}
-              style={{
-                display: 'grid',
-                gridTemplateColumns: '172px minmax(0, 1fr) auto',
-                gap: '8px 16px',
-                padding: '12px 16px',
-                borderBottom: '1px solid #EBEBEB',
-                alignItems: 'start',
-                fontSize: '14px',
-              }}
-            >
-              {/* Timestamp */}
-              <span
+            const actorTypeLower = (e.actor_type || '').toLowerCase();
+            const isAi = actorTypeLower === 'ai' || e.actor_name === 'AI';
+            const isSys = actorTypeLower === 'system' || actorTypeLower === 'systeem' || actorTypeLower === 'n8n';
+            const actorBg = isAi ? '#FFF3B8' : isSys ? '#F2F2F2' : '#E7EEFC';
+            const actorFg = isAi ? '#5C4A00' : isSys ? '#4D4D4D' : '#1D4FBF';
+
+            return (
+              <div
+                key={e.id}
                 style={{
-                  fontFamily: "'IBM Plex Mono', monospace",
-                  fontSize: '13px',
-                  color: '#242424',
-                  whiteSpace: 'nowrap',
+                  display: 'grid',
+                  gridTemplateColumns: '172px minmax(0, 1fr) auto',
+                  gap: '8px 16px',
+                  padding: '12px 16px',
+                  borderBottom: '1px solid #EBEBEB',
+                  alignItems: 'start',
+                  fontSize: '14px',
                 }}
               >
-                {e.ts}
-              </span>
-
-              {/* Event Content & Tags */}
-              <span style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
-                <span style={{ fontSize: '14px', color: '#1A1A1A', lineHeight: 1.4 }}>
-                  {e.text}
+                {/* Timestamp */}
+                <span
+                  style={{
+                    fontFamily: "'IBM Plex Mono', monospace",
+                    fontSize: '13px',
+                    color: '#242424',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {formatTimestamp(e.occurred_at)}
                 </span>
 
-                <span style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
-                  <span
-                    style={{
-                      fontSize: '12px',
-                      padding: '1px 7px',
-                      border: '1px solid #C9C9C9',
-                      color: '#4D4D4D',
-                      background: '#FFFFFF',
-                      borderRadius: '2px',
-                    }}
-                  >
-                    {typeLabel}
+                {/* Event Content & Tags */}
+                <span style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
+                  <span style={{ fontSize: '14px', color: '#1A1A1A', lineHeight: 1.4 }}>
+                    {e.message}
                   </span>
 
-                  {e.order && (
-                    <button
-                      className="lk"
-                      onClick={() => setOrderFilter(e.order || '')}
-                      title={isNl ? `Filter op order ${e.order}` : `Filter by order ${e.order}`}
+                  <span style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
+                    <span
                       style={{
-                        border: 0,
-                        background: 'transparent',
-                        padding: '0 4px',
-                        fontFamily: "'IBM Plex Mono', monospace",
                         fontSize: '12px',
-                        color: '#242424',
-                        textDecoration: 'underline',
-                        cursor: 'pointer',
+                        padding: '1px 7px',
+                        border: '1px solid #C9C9C9',
+                        color: '#4D4D4D',
+                        background: '#FFFFFF',
+                        borderRadius: '2px',
                       }}
                     >
-                      {e.order}
-                    </button>
-                  )}
+                      {typeLabel}
+                    </span>
+
+                    {e.order_number && (
+                      <button
+                        className="lk"
+                        onClick={() => setOrderFilter(e.order_number || '')}
+                        title={isNl ? `Filter op order ${e.order_number}` : `Filter by order ${e.order_number}`}
+                        style={{
+                          border: 0,
+                          background: 'transparent',
+                          padding: '0 4px',
+                          fontFamily: "'IBM Plex Mono', monospace",
+                          fontSize: '12px',
+                          color: '#242424',
+                          textDecoration: 'underline',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {e.order_number}
+                      </button>
+                    )}
+                  </span>
                 </span>
-              </span>
 
-              {/* Actor Badge */}
-              <span
-                style={{
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  padding: '3px 10px',
-                  background: actorBg,
-                  color: actorFg,
-                  whiteSpace: 'nowrap',
-                  borderRadius: '2px',
-                  flex: 'none',
-                }}
-              >
-                {e.actor}
-              </span>
-            </div>
-          );
-        })}
+                {/* Actor Badge */}
+                <span
+                  style={{
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    padding: '3px 10px',
+                    background: actorBg,
+                    color: actorFg,
+                    whiteSpace: 'nowrap',
+                    borderRadius: '2px',
+                    flex: 'none',
+                  }}
+                >
+                  {e.actor_name}
+                </span>
+              </div>
+            );
+          })}
 
-        {filteredEvents.length === 0 && (
+        {!loading && events.length === 0 && !error && (
           <div style={{ padding: '32px 16px', textAlign: 'center', color: '#4D4D4D', fontSize: '14px' }}>
             {isNl ? 'Geen gebeurtenissen voor deze filter.' : 'No events found for this filter.'}
           </div>
         )}
       </div>
+
+      {/* Pagination */}
+      {total > PAGE_SIZE && (
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            fontSize: '13px',
+            color: '#4D4D4D',
+          }}
+        >
+          <span>
+            {isNl
+              ? `Toont ${offset + 1}–${Math.min(offset + PAGE_SIZE, total)} van ${total}`
+              : `Showing ${offset + 1}–${Math.min(offset + PAGE_SIZE, total)} of ${total}`}
+          </span>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <button
+              disabled={offset === 0 || loading}
+              onClick={() => setOffset((prev) => Math.max(0, prev - PAGE_SIZE))}
+              style={{
+                padding: '6px 12px',
+                border: '1px solid #DADADA',
+                background: '#FFFFFF',
+                color: offset === 0 ? '#9CA3AF' : '#1A1A1A',
+                cursor: offset === 0 ? 'not-allowed' : 'pointer',
+                fontSize: '13px',
+                fontWeight: 600,
+              }}
+            >
+              {isNl ? 'Vorige' : 'Previous'}
+            </button>
+            <button
+              disabled={offset + PAGE_SIZE >= total || loading}
+              onClick={() => setOffset((prev) => prev + PAGE_SIZE)}
+              style={{
+                padding: '6px 12px',
+                border: '1px solid #DADADA',
+                background: '#FFFFFF',
+                color: offset + PAGE_SIZE >= total ? '#9CA3AF' : '#1A1A1A',
+                cursor: offset + PAGE_SIZE >= total ? 'not-allowed' : 'pointer',
+                fontSize: '13px',
+                fontWeight: 600,
+              }}
+            >
+              {isNl ? 'Volgende' : 'Next'}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
