@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from '../../context/LanguageContext';
 import type { Language } from '../../locales/loadLocale';
+import { TablePagination } from '../common/TablePagination';
 import {
   getAuditTrail,
   type AuditCategory,
@@ -40,8 +41,6 @@ const EMPTY_COUNTS: AuditCategoryCounts = {
   roles_and_access: 0,
 };
 
-const PAGE_SIZE = 50;
-
 function formatTimestamp(isoString: string): string {
   const d = new Date(isoString);
   if (Number.isNaN(d.getTime())) return isoString;
@@ -61,14 +60,15 @@ export const AuditView: React.FC<AuditViewProps> = ({ language: propLang }) => {
   const [events, setEvents] = useState<AuditEventItem[]>([]);
   const [counts, setCounts] = useState<AuditCategoryCounts>(EMPTY_COUNTS);
   const [total, setTotal] = useState<number>(0);
-  const [offset, setOffset] = useState<number>(0);
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(25);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedOrderFilter(orderFilter);
-      setOffset(0);
+      setCurrentPage(1);
     }, 300);
     return () => clearTimeout(timer);
   }, [orderFilter]);
@@ -80,8 +80,8 @@ export const AuditView: React.FC<AuditViewProps> = ({ language: propLang }) => {
       const data = await getAuditTrail({
         category: activeType === 'all' ? undefined : activeType,
         order_number: debouncedOrderFilter || undefined,
-        limit: PAGE_SIZE,
-        offset,
+        limit: pageSize,
+        offset: (currentPage - 1) * pageSize,
       });
       setEvents(data.items);
       setCounts(data.counts);
@@ -91,7 +91,7 @@ export const AuditView: React.FC<AuditViewProps> = ({ language: propLang }) => {
     } finally {
       setLoading(false);
     }
-  }, [activeType, debouncedOrderFilter, offset]);
+  }, [activeType, debouncedOrderFilter, currentPage, pageSize]);
 
   useEffect(() => {
     fetchAuditEvents();
@@ -99,7 +99,12 @@ export const AuditView: React.FC<AuditViewProps> = ({ language: propLang }) => {
 
   const handleCategoryChange = (cat: UiCategoryKey) => {
     setActiveType(cat);
-    setOffset(0);
+    setCurrentPage(1);
+  };
+
+  const handlePageSizeChange = (newSize: number) => {
+    setPageSize(newSize);
+    setCurrentPage(1);
   };
 
   return (
@@ -380,54 +385,17 @@ export const AuditView: React.FC<AuditViewProps> = ({ language: propLang }) => {
       </div>
 
       {/* Pagination */}
-      {total > PAGE_SIZE && (
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            fontSize: '13px',
-            color: '#4D4D4D',
-          }}
-        >
-          <span>
-            {isNl
-              ? `Toont ${offset + 1}–${Math.min(offset + PAGE_SIZE, total)} van ${total}`
-              : `Showing ${offset + 1}–${Math.min(offset + PAGE_SIZE, total)} of ${total}`}
-          </span>
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <button
-              disabled={offset === 0 || loading}
-              onClick={() => setOffset((prev) => Math.max(0, prev - PAGE_SIZE))}
-              style={{
-                padding: '6px 12px',
-                border: '1px solid #DADADA',
-                background: '#FFFFFF',
-                color: offset === 0 ? '#9CA3AF' : '#1A1A1A',
-                cursor: offset === 0 ? 'not-allowed' : 'pointer',
-                fontSize: '13px',
-                fontWeight: 600,
-              }}
-            >
-              {isNl ? 'Vorige' : 'Previous'}
-            </button>
-            <button
-              disabled={offset + PAGE_SIZE >= total || loading}
-              onClick={() => setOffset((prev) => prev + PAGE_SIZE)}
-              style={{
-                padding: '6px 12px',
-                border: '1px solid #DADADA',
-                background: '#FFFFFF',
-                color: offset + PAGE_SIZE >= total ? '#9CA3AF' : '#1A1A1A',
-                cursor: offset + PAGE_SIZE >= total ? 'not-allowed' : 'pointer',
-                fontSize: '13px',
-                fontWeight: 600,
-              }}
-            >
-              {isNl ? 'Volgende' : 'Next'}
-            </button>
-          </div>
-        </div>
+      {total > 0 && (
+        <TablePagination
+          currentPage={currentPage}
+          pageSize={pageSize}
+          totalItems={total}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={handlePageSizeChange}
+          pageSizeOptions={[10, 25, 50]}
+          itemLabel={isNl ? 'gebeurtenissen' : 'events'}
+          language={lang}
+        />
       )}
     </div>
   );
