@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { type ReviewNotificationItem, updateNotificationStatus } from '../../lib/ordersApi';
+import { TablePagination } from '../common/TablePagination';
 
 interface NotificationsViewProps {
   language: 'NL' | 'EN' | 'GB';
@@ -15,10 +16,29 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
   onOpenOrder,
 }) => {
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(25);
 
   const unreadCount = notifications.filter((n) => n.status !== 'read').length;
   const visibleNotifications =
     filter === 'unread' ? notifications.filter((n) => n.status !== 'read') : notifications;
+
+  const totalPages = Math.max(1, Math.ceil(visibleNotifications.length / pageSize));
+  const safePage = Math.min(Math.max(1, currentPage), totalPages);
+  const paginatedNotifications = visibleNotifications.slice(
+    (safePage - 1) * pageSize,
+    safePage * pageSize
+  );
+
+  const handleFilterChange = (nextFilter: 'all' | 'unread') => {
+    setFilter(nextFilter);
+    setCurrentPage(1);
+  };
+
+  const handlePageSizeChange = (newSize: number) => {
+    setPageSize(newSize);
+    setCurrentPage(1);
+  };
 
   const handleMarkAllRead = () => {
     const unread = notifications.filter((n) => n.status !== 'read');
@@ -76,7 +96,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
             }}
           >
             <button
-              onClick={() => setFilter('all')}
+              onClick={() => handleFilterChange('all')}
               style={{
                 padding: '6px 12px',
                 borderRadius: '6px',
@@ -92,7 +112,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
               {language === 'NL' ? 'Alle' : 'All'} ({notifications.length})
             </button>
             <button
-              onClick={() => setFilter('unread')}
+              onClick={() => handleFilterChange('unread')}
               style={{
                 padding: '6px 12px',
                 borderRadius: '6px',
@@ -142,7 +162,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column' }}>
-            {visibleNotifications.map((n, idx) => {
+            {paginatedNotifications.map((n, idx) => {
               const isRead = n.status === 'read';
               const dotColor = isRead ? '#D1D5DB' : '#B91C1C';
               const titleText =
@@ -261,6 +281,19 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
           </div>
         )}
       </div>
+
+      {visibleNotifications.length > 0 && (
+        <TablePagination
+          currentPage={safePage}
+          pageSize={pageSize}
+          totalItems={visibleNotifications.length}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={handlePageSizeChange}
+          pageSizeOptions={[10, 25, 50]}
+          itemLabel={language === 'NL' ? 'meldingen' : 'notifications'}
+          language={language === 'NL' ? 'NL' : 'EN'}
+        />
+      )}
     </div>
   );
 };

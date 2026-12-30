@@ -731,6 +731,22 @@ export const ExceptionsView: React.FC<ExceptionsViewProps> = ({
                   </div>
                 );
               })}
+
+            {approvedAll.length === 0 && (
+              <div
+                style={{
+                  padding: '32px 16px',
+                  textAlign: 'center',
+                  color: '#4D4D4D',
+                  fontSize: '14px',
+                }}
+              >
+                {t(
+                  'exceptions.no_approved_orders',
+                  isNl ? 'Geen goedgekeurde orders gevonden.' : 'No approved orders found.'
+                )}
+              </div>
+            )}
           </div>
         </div>
       </section>
