@@ -73,9 +73,11 @@ export const AuditView: React.FC<AuditViewProps> = ({ language: propLang }) => {
     return () => clearTimeout(timer);
   }, [orderFilter]);
 
-  const fetchAuditEvents = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const fetchAuditEvents = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const data = await getAuditTrail({
         category: activeType === 'all' ? undefined : activeType,
@@ -87,14 +89,22 @@ export const AuditView: React.FC<AuditViewProps> = ({ language: propLang }) => {
       setCounts(data.counts);
       setTotal(data.total);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load audit trail');
+      if (!silent) {
+        setError(err instanceof Error ? err.message : 'Failed to load audit trail');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [activeType, debouncedOrderFilter, currentPage, pageSize]);
 
   useEffect(() => {
     fetchAuditEvents();
+    const intervalId = setInterval(() => {
+      fetchAuditEvents(true);
+    }, 60_000);
+    return () => clearInterval(intervalId);
   }, [fetchAuditEvents]);
 
   const handleCategoryChange = (cat: UiCategoryKey) => {
@@ -245,7 +255,7 @@ export const AuditView: React.FC<AuditViewProps> = ({ language: propLang }) => {
         >
           <span>{error}</span>
           <button
-            onClick={fetchAuditEvents}
+            onClick={() => fetchAuditEvents()}
             style={{
               padding: '4px 10px',
               border: '1px solid #991B1B',

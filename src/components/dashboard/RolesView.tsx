@@ -1159,36 +1159,23 @@ export const RolesView: React.FC<RolesViewProps> = ({
             role="dialog"
             aria-modal="true"
             style={{
-              width: '680px',
+              width: '480px',
               maxWidth: 'calc(100vw - 24px)',
               padding: '28px 32px',
-              borderRadius: '10px',
+              borderRadius: 0,
+              background: '#FFFFFF',
             }}
           >
-            {/* Top Close Button */}
-            <button
-              type="button"
-              className="ap-modal-close-btn"
-              onClick={closeDialog}
-              aria-label={t('roles.close')}
-              style={{ top: '12px', right: '12px', width: '26px', height: '26px' }}
-            >
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
-
             {/* Modal Title */}
             <h2
               style={{
-                margin: '0 0 12px 0',
+                margin: '0 0 18px 0',
                 paddingRight: '28px',
                 fontFamily: "'Archivo', system-ui, sans-serif",
                 fontWeight: 700,
-                fontSize: '16px',
+                fontSize: '20px',
                 lineHeight: 1.25,
-                color: '#111827',
+                color: '#1A1A1A',
                 letterSpacing: '-0.01em',
               }}
             >
@@ -1201,21 +1188,19 @@ export const RolesView: React.FC<RolesViewProps> = ({
 
             {/* Form for Add / Edit */}
             {dialog.kind !== 'del' ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '9px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                 <label
                   style={{
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: '3px',
-                    fontSize: '10.5px',
-                    fontWeight: 700,
-                    color: '#4B5563',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.04em',
+                    gap: '6px',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                    color: '#1A1A1A',
                   }}
                 >
                   <span>
-                    {t('roles.name_label')} <span style={{ color: '#E20714' }}>*</span>
+                    {t('roles.name_label')}
                   </span>
                   <input
                     type="text"
@@ -1226,7 +1211,7 @@ export const RolesView: React.FC<RolesViewProps> = ({
                     }}
                     placeholder={t('roles.placeholder_name')}
                     className="ap-modal-input"
-                    style={{ height: '34px', fontSize: '13px', padding: '0 10px', borderRadius: '6px' }}
+                    style={{ height: '42px', fontSize: '14px', padding: '0 12px', borderRadius: 0, border: '1px solid #C9C9C9' }}
                     autoFocus
                   />
                 </label>
@@ -1235,16 +1220,14 @@ export const RolesView: React.FC<RolesViewProps> = ({
                   style={{
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: '3px',
-                    fontSize: '10.5px',
-                    fontWeight: 700,
-                    color: '#4B5563',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.04em',
+                    gap: '6px',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                    color: '#1A1A1A',
                   }}
                 >
                   <span>
-                    {t('roles.email_label')} <span style={{ color: '#E20714' }}>*</span>
+                    {t('roles.email_label')}
                   </span>
                   <input
                     type="email"
@@ -1255,7 +1238,7 @@ export const RolesView: React.FC<RolesViewProps> = ({
                     }}
                     placeholder={t('roles.placeholder_email')}
                     className="ap-modal-input"
-                    style={{ height: '34px', fontSize: '13px', padding: '0 10px', borderRadius: '6px' }}
+                    style={{ height: '42px', fontSize: '14px', padding: '0 12px', borderRadius: 0, border: '1px solid #C9C9C9' }}
                   />
                 </label>
 
@@ -1263,22 +1246,20 @@ export const RolesView: React.FC<RolesViewProps> = ({
                   style={{
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: '3px',
-                    fontSize: '10.5px',
-                    fontWeight: 700,
-                    color: '#4B5563',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.04em',
+                    gap: '6px',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                    color: '#1A1A1A',
                   }}
                 >
                   <span>
-                    {t('roles.role_label')} <span style={{ color: '#E20714' }}>*</span>
+                    {t('roles.role_label')}
                   </span>
                   <select
                     value={dRoleId}
                     onChange={(e) => setDRoleId(Number(e.target.value))}
                     className="ap-modal-select"
-                    style={{ height: '34px', fontSize: '13px', padding: '0 10px', borderRadius: '6px' }}
+                    style={{ height: '42px', fontSize: '14px', padding: '0 12px', borderRadius: 0, border: '1px solid #C9C9C9' }}
                   >
                     {rolesList.map((r) => (
                       <option key={r.id} value={r.id}>
@@ -1288,34 +1269,40 @@ export const RolesView: React.FC<RolesViewProps> = ({
                   </select>
                 </label>
 
-                {/* Modules preview for selected role (matching Image 3 reference) */}
+                {/* Modules preview for selected role */}
                 <div
                   style={{
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: '4px',
-                    padding: '7px 10px',
-                    background: '#F9FAFB',
-                    border: '1px solid #E5E7EB',
-                    borderRadius: '6px',
+                    gap: '8px',
+                    padding: '12px 14px',
+                    background: '#F5F5F5',
+                    borderRadius: 0,
                   }}
                 >
-                  <span style={{ fontSize: '10px', fontWeight: 700, color: '#4B5563', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                  <span style={{ fontSize: '12px', fontWeight: 700, color: '#1A1A1A' }}>
                     {t('roles.modules_for_role')}
                   </span>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                     {dialogMods.length > 0 ? (
                       dialogMods.map((dm) => (
                         <span
                           key={dm.module_id || dm.key}
                           className="ap-modal-badge"
-                          style={{ fontSize: '10.5px', padding: '2px 6px', borderRadius: '4px' }}
+                          style={{
+                            fontSize: '12px',
+                            padding: '4px 10px',
+                            borderRadius: 0,
+                            background: '#FFFFFF',
+                            border: '1px solid #DADADA',
+                            color: '#1A1A1A',
+                          }}
                         >
                           {getLocalizedModuleName(dm, t)}
                         </span>
                       ))
                     ) : (
-                      <span style={{ fontSize: '11px', color: '#6B7280', fontStyle: 'italic' }}>
+                      <span style={{ fontSize: '12px', color: '#6B7280', fontStyle: 'italic' }}>
                         {t('roles.no_modules_assigned')}
                       </span>
                     )}
@@ -1324,25 +1311,29 @@ export const RolesView: React.FC<RolesViewProps> = ({
 
                 {/* Password field with Lock icon & Eye toggle - only displayed when adding a new user */}
                 {dialog.kind === 'add' && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                     <label
                       style={{
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        fontSize: '10.5px',
-                        fontWeight: 700,
-                        color: '#4B5563',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.04em',
+                        fontSize: '13px',
+                        fontWeight: 600,
+                        color: '#1A1A1A',
                       }}
                     >
-                      <span>
-                        {t('roles.password_label')}{' '}
-                        <span style={{ color: '#E20714' }}>*</span>
-                      </span>
+                      <span>{t('roles.password_label')}</span>
                     </label>
-                    <div className="ap-password-pill-container">
+                    <div
+                      className="ap-password-pill-container"
+                      style={{
+                        borderRadius: 0,
+                        border: '1px solid #C9C9C9',
+                        height: '42px',
+                        padding: '0 12px',
+                        background: '#FFFFFF',
+                      }}
+                    >
                       <Lock size={16} strokeWidth={1.75} style={{ color: '#94A3B8', flexShrink: 0, marginRight: '10px' }} />
                       <input
                         type={showPasswordText ? 'text' : 'password'}
@@ -1396,8 +1387,8 @@ export const RolesView: React.FC<RolesViewProps> = ({
                 display: 'flex',
                 justifyContent: 'flex-end',
                 alignItems: 'center',
-                gap: '8px',
-                marginTop: '14px',
+                gap: '10px',
+                marginTop: '20px',
               }}
             >
               <button
@@ -1406,11 +1397,16 @@ export const RolesView: React.FC<RolesViewProps> = ({
                 onClick={closeDialog}
                 disabled={isSubmitting}
                 style={{
-                  height: '32px',
-                  minHeight: '32px',
-                  padding: '0 14px',
-                  fontSize: '11px',
-                  borderRadius: '5px',
+                  height: '40px',
+                  minHeight: '40px',
+                  padding: '0 20px',
+                  fontSize: '13px',
+                  fontWeight: 700,
+                  letterSpacing: '0.04em',
+                  borderRadius: 0,
+                  border: '1px solid #1A1A1A',
+                  background: '#FFFFFF',
+                  color: '#1A1A1A',
                 }}
               >
                 {t('roles.cancel').toUpperCase()}
@@ -1421,12 +1417,16 @@ export const RolesView: React.FC<RolesViewProps> = ({
                 onClick={dialog.kind === 'del' ? handleDeleteUser : handleSaveUser}
                 disabled={isSubmitting}
                 style={{
-                  height: '32px',
-                  minHeight: '32px',
-                  padding: '0 16px',
-                  fontSize: '11px',
-                  borderRadius: '5px',
+                  height: '40px',
+                  minHeight: '40px',
+                  padding: '0 22px',
+                  fontSize: '13px',
+                  fontWeight: 700,
+                  letterSpacing: '0.04em',
+                  borderRadius: 0,
+                  border: 'none',
                   background: dialog.kind === 'del' ? '#B91C1C' : '#E20714',
+                  color: '#FFFFFF',
                   opacity: isSubmitting ? 0.7 : 1,
                   cursor: isSubmitting ? 'not-allowed' : 'pointer',
                   display: 'inline-flex',
