@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
 import { ConfidenceBadge } from '../common/ConfidenceBadge';
 import { type Language } from '../common/LanguageToggle';
@@ -1525,6 +1526,37 @@ loadDoc();
 
   // Mail compose dialog state (with CC, BCC chip tags and validation warning)
   const [composeOpen, setComposeOpen] = useState(false);
+  const [phoneCopiedModal, setPhoneCopiedModal] = useState<string | null>(null);
+  const [callHover, setCallHover] = useState(false);
+
+  const handleCallCustomer = async () => {
+    if (!contactPhone) return;
+    let copied = false;
+    if (navigator.clipboard && window.isSecureContext) {
+      try {
+        await navigator.clipboard.writeText(contactPhone);
+        copied = true;
+      } catch {
+        copied = false;
+      }
+    }
+    if (!copied) {
+      const ta = document.createElement('textarea');
+      ta.value = contactPhone;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      ta.style.top = '-9999px';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try {
+        document.execCommand('copy');
+      } finally {
+        document.body.removeChild(ta);
+      }
+    }
+    setPhoneCopiedModal(contactPhone);
+  };
   const [cTo, setCTo] = useState('');
   const [cSubject, setCSubject] = useState('');
   const [cBody, setCBody] = useState('');
@@ -3007,18 +3039,19 @@ loadDoc();
             {isNl ? 'EMAIL KLANT' : 'EMAIL CUSTOMER'}
           </button>
 
-          <a
-            href={contactPhone ? `tel:${contactPhone.replace(/\s/g, '')}` : undefined}
-            onClick={(e) => {
-              if (!contactPhone) e.preventDefault();
-            }}
+          <button
+            type="button"
+            disabled={!contactPhone}
+            onClick={handleCallCustomer}
+            onMouseEnter={() => { if (contactPhone) setCallHover(true); }}
+            onMouseLeave={() => setCallHover(false)}
             className="bg"
             style={{
               minHeight: '40px',
               boxSizing: 'border-box',
               padding: '0 14px',
-              background: '#FFFFFF',
-              color: contactPhone ? '#1A1A1A' : '#8C8C8C',
+              background: contactPhone && callHover ? '#1A1A1A' : '#FFFFFF',
+              color: contactPhone ? (callHover ? '#FFFFFF' : '#1A1A1A') : '#8C8C8C',
               border: `1px solid ${contactPhone ? '#1A1A1A' : '#DADADA'}`,
               borderRadius: 0,
               fontWeight: 700,
@@ -3028,17 +3061,92 @@ loadDoc();
               textTransform: 'uppercase',
               letterSpacing: '0.06em',
               fontSize: '12px',
-              textDecoration: 'none',
               cursor: contactPhone ? 'pointer' : 'not-allowed',
+              transition: 'background-color 0.15s ease, color 0.15s ease',
             }}
           >
             <svg className="s" viewBox="0 0 24 24">
               <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z" />
             </svg>
             {isNl ? 'BEL KLANT' : 'CALL CUSTOMER'}
-          </a>
+          </button>
           </div>
         </div>
+
+        {/* Phone Number Copied Popup Modal */}
+        {phoneCopiedModal && createPortal(
+          <div
+            className="ap-modal-backdrop"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setPhoneCopiedModal(null);
+            }}
+          >
+            <div
+              className="ap-modal-card"
+              role="dialog"
+              aria-modal="true"
+              style={{
+                width: '440px',
+                maxWidth: 'calc(100vw - 24px)',
+                background: '#FFFFFF',
+                padding: '28px 32px',
+                borderRadius: 0,
+              }}
+            >
+              <h2
+                style={{
+                  margin: '0 0 12px 0',
+                  fontFamily: "'Archivo', system-ui, sans-serif",
+                  fontWeight: 700,
+                  fontSize: '20px',
+                  lineHeight: 1.25,
+                  color: '#1A1A1A',
+                }}
+              >
+                {isNl ? 'Telefoonnummer gekopieerd' : 'Phone number copied'}
+              </h2>
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: '14px',
+                  color: '#1F2937',
+                  lineHeight: 1.5,
+                }}
+              >
+                {isNl
+                  ? 'Telefoonnummer succesvol gekopieerd.'
+                  : 'Phone number copied successfully.'}
+              </p>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'flex-end',
+                  marginTop: '22px',
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setPhoneCopiedModal(null)}
+                  style={{
+                    height: '40px',
+                    padding: '0 22px',
+                    fontSize: '13px',
+                    fontWeight: 700,
+                    letterSpacing: '0.04em',
+                    borderRadius: 0,
+                    border: 'none',
+                    background: '#E20714',
+                    color: '#FFFFFF',
+                    cursor: 'pointer',
+                  }}
+                >
+                  OK
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
 
         {/* Inline compose mail form */}
         {composeOpen && (
