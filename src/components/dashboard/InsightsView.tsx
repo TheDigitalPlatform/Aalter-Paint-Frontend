@@ -106,6 +106,9 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
         } else {
           try {
             sessionStorage.setItem('orders_initial_filter', 'uncertain');
+            if (nrs && nrs.length > 0) {
+              sessionStorage.setItem('orders_initial_order_numbers', JSON.stringify(nrs));
+            }
           } catch {}
           onNavigateToOrders?.();
         }
@@ -124,6 +127,11 @@ export const InsightsView: React.FC<InsightsViewProps> = ({
         if (missingCount === 1 && nrs && nrs.length === 1 && onOpenOrder) {
           onOpenOrder(nrs[0]);
         } else {
+          try {
+            if (nrs && nrs.length > 0) {
+              sessionStorage.setItem('orders_initial_order_numbers', JSON.stringify(nrs));
+            }
+          } catch {}
           onNavigateToOrders?.();
         }
       },

@@ -184,10 +184,21 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
       return false;
     }
   });
+  const [fOrderNumbers, setFOrderNumbers] = useState<string[] | null>(() => {
+    try {
+      const raw = sessionStorage.getItem('orders_initial_order_numbers');
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
+    } catch {
+      return null;
+    }
+  });
 
   useEffect(() => {
     try {
       sessionStorage.removeItem('orders_initial_filter');
+      sessionStorage.removeItem('orders_initial_order_numbers');
     } catch {}
   }, []);
   const [sortKey, setSortKey] = useState<SortKey>('received');
@@ -549,6 +560,7 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
         !fUncertain ||
         liveOrders !== null ||
         (o.st === 'aandacht' && o.avg !== null && o.avg <= 70);
+      const matchOrderNumbers = !fOrderNumbers || fOrderNumbers.includes(o.nr);
 
       return (
         matchSearch &&
@@ -556,10 +568,11 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
         matchMailbox &&
         matchAttention &&
         matchLong &&
-        matchUncertain
+        matchUncertain &&
+        matchOrderNumbers
       );
     });
-  }, [processedOrders, search, fStatus, fMailbox, fAttention, fLong, fUncertain, liveOrders, mode]);
+  }, [processedOrders, search, fStatus, fMailbox, fAttention, fLong, fUncertain, fOrderNumbers, liveOrders, mode]);
 
   // Sorted rows
   const sortedRows = useMemo(() => {
@@ -638,7 +651,8 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
     fMailbox !== 'alle' ||
     fAttention ||
     fLong ||
-    fUncertain;
+    fUncertain ||
+    Boolean(fOrderNumbers);
 
   const dynamicTotal =
     typeof totalCountFromSidebar === 'number' && totalCountFromSidebar > 0
