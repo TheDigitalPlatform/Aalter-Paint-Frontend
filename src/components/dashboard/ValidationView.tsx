@@ -1980,18 +1980,25 @@ loadDoc();
     }
 
     // RAL check
-    if (!a.ral && !w.ral) {
+    const slipRalMatch = (l.bon || l.raw_description || '').match(/\bRAL\s*(\d{4})\b/i);
+    const effectiveSlipRal = w.ral || l.ral_code || (slipRalMatch ? slipRalMatch[1] : null);
+    if (!a.ral && !effectiveSlipRal) {
       r = { k: 'na', t: isNl ? 'Niet van toepassing' : 'Not applicable' };
-    } else if (a.ral && w.ral) {
+    } else if (a.ral && effectiveSlipRal) {
       r =
-        a.ral === w.ral
+        a.ral === effectiveSlipRal
           ? { k: 'ok', t: isNl ? `RAL ${a.ral} klopt` : `RAL ${a.ral} matches` }
           : {
               k: 'fail',
               t: isNl
-                ? `Bon RAL ${w.ral}, artikel RAL ${a.ral}`
-                : `Slip RAL ${w.ral}, article RAL ${a.ral}`,
+                ? `Bon RAL ${effectiveSlipRal}, artikel RAL ${a.ral}`
+                : `Slip RAL ${effectiveSlipRal}, article RAL ${a.ral}`,
             };
+    } else if (effectiveSlipRal) {
+      r = {
+        k: 'ok',
+        t: isNl ? `Bon RAL ${effectiveSlipRal}` : `Slip RAL ${effectiveSlipRal}`,
+      };
     } else if (a.ral) {
       r = {
         k: 'miss',
